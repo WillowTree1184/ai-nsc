@@ -84,3 +84,7 @@
   COVERAGE/AUDIT/NEXT-SESSION in the same round.
 - When the spec changes, re-run `tests/spec_examples.rs` and update the closed
   documented-failure set, never hide a new failure.
+
+## Testing policy
+
+Every feature must ship paired positive and negative adversarial tests against the draft; see [ADVERSARIAL-TESTING.md](ADVERSARIAL-TESTING.md).

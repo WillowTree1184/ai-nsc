@@ -140,7 +140,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and
   fresh clone run `git submodule update --init --recursive`.
 - `examples/`, `runtime/`, `scripts/` — sample programs, runtime notes and
   build/lint/test helpers.
-- `docs/` — coverage matrix, audit register, architecture and implementation notes.
+- `docs/` — coverage matrix, audit register, adversarial-testing policy, architecture and implementation notes.
 
 ## License
 

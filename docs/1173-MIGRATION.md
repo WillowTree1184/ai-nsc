@@ -60,7 +60,7 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [ ] `NOLAAMode`, `NOLAA`, `Clobber`, `AttributeTarget` built-ins
 - [ ] `IAllocator` new signatures, `DefaultAllocator`, `Terminate`
 - [ ] decimal BID ABI
-- [ ] literal identity/storage rules
+- [x] address-taken literals get unique mutable whole-program storage
 - [ ] static fields and interface value constants removed
 
 ### Phase 4: conformance

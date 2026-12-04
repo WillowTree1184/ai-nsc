@@ -6357,3 +6357,20 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 3);
 }
+
+#[test]
+fn draft_1173_address_taken_literals_are_unique_and_writable() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local first: pointer integer(4) = &1;
+    local second: pointer integer(4) = &1;
+    if (first == second) { return 0; }
+    *first = 7;
+    if (*second != 1) { return 0; }
+    local text: pointer [3] cardinal(1) = &\"abc\";
+    (*text)[0] = 120;
+    return (*first) + ((*text)[0] as integer(4));
+}";
+    assert_eq!(run_program(source), 127);
+}

@@ -11216,7 +11216,14 @@ impl<'a> Sema<'a> {
                 Some(ty)
             }
             UnaryOp::Reference => {
-                let ty = self.check_expr(unary.operand, None)?;
+                let expected_operand =
+                    expected.and_then(|expected| match self.types_of(expected) {
+                        Type::Pointer {
+                            target: Some(target),
+                        } => Some(target),
+                        _ => None,
+                    });
+                let ty = self.check_expr(unary.operand, expected_operand)?;
                 // Taking the address of a function value yields a pointer to the
                 // function value (§2.7.9, §4.5).
                 if matches!(self.types_of(ty), Type::Function { .. }) {
@@ -11229,6 +11236,13 @@ impl<'a> Sema<'a> {
                         | NodeKind::MemberAccess(_)
                         | NodeKind::PointerMemberAccess(_)
                         | NodeKind::Index(_)
+                        | NodeKind::IntegerLiteral(_)
+                        | NodeKind::FloatLiteral(_)
+                        | NodeKind::CharacterLiteral(_)
+                        | NodeKind::StringLiteral(_)
+                        | NodeKind::VerbatimStringLiteral(_)
+                        | NodeKind::BooleanLiteral(_)
+                        | NodeKind::ArrayLiteral(_)
                 ) || matches!(
                     self.node_kind(unary.operand),
                     NodeKind::Unary(inner) if inner.op == UnaryOp::Dereference
@@ -11379,6 +11393,13 @@ impl<'a> Sema<'a> {
                 | NodeKind::MemberAccess(_)
                 | NodeKind::PointerMemberAccess(_)
                 | NodeKind::Index(_)
+                | NodeKind::IntegerLiteral(_)
+                | NodeKind::FloatLiteral(_)
+                | NodeKind::CharacterLiteral(_)
+                | NodeKind::StringLiteral(_)
+                | NodeKind::VerbatimStringLiteral(_)
+                | NodeKind::BooleanLiteral(_)
+                | NodeKind::ArrayLiteral(_)
         ) || matches!(
             self.node_kind(node),
             NodeKind::Unary(inner) if inner.op == UnaryOp::Dereference

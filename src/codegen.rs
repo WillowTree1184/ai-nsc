@@ -179,6 +179,7 @@ pub fn generate_module<'ctx>(
         verbatim_expression_depth: 0,
         current_env_slot: None,
         builtin_exceptions: HashMap::new(),
+        literal_globals: HashMap::new(),
     };
     generator.run()?;
     if let Err(message) = generator.module.verify() {
@@ -554,6 +555,7 @@ struct Generator<'ctx, 'a> {
     /// Slot holding the current literal's closure environment pointer.
     current_env_slot: Option<PointerValue<'ctx>>,
     builtin_exceptions: HashMap<u32, GlobalValue<'ctx>>,
+    literal_globals: HashMap<NodeId, GlobalValue<'ctx>>,
 }
 
 impl<'ctx, 'a> Generator<'ctx, 'a> {
@@ -6357,7 +6359,111 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         }
     }
 
+    /// Materialises an address-taken literal occurrence as a unique mutable
+    /// global with whole-program lifetime (Draft 1.173 §2.6/§14.3.3).
+    fn literal_lvalue(&mut self, node: NodeId) -> Result<Option<PointerValue<'ctx>>, String> {
+        if let Some(global) = self.literal_globals.get(&node) {
+            return Ok(Some(global.as_pointer_value()));
+        }
+        let ty = self.type_of(node);
+        let llvm_type = self.llvm_type(ty)?;
+        let initializer: Option<BasicValueEnum<'ctx>> = match self.ast.node(node).kind.clone() {
+            NodeKind::IntegerLiteral(literal_value) => {
+                let value = literal::decode_integer(&literal_value.raw)
+                    .map_err(|message| format!("invalid integer literal: {message}"))?;
+                let int_type = llvm_type.into_int_type();
+                Some(int_type.const_int(value as u64, false).into())
+            }
+            NodeKind::BooleanLiteral(value) => Some(
+                self.context
+                    .i8_type()
+                    .const_int(u64::from(value), false)
+                    .into(),
+            ),
+            NodeKind::CharacterLiteral(literal_value) => {
+                let decoded = literal::decode_character(&literal_value.raw)
+                    .map_err(|message| format!("invalid character literal: {message}"))?;
+                Some(
+                    llvm_type
+                        .into_int_type()
+                        .const_int(u64::from(u32::from(decoded.character)), false)
+                        .into(),
+                )
+            }
+            NodeKind::FloatLiteral(literal_value) => {
+                let value = literal::decode_float(&literal_value.raw)
+                    .map_err(|message| format!("invalid float literal: {message}"))?;
+                Some(llvm_type.into_float_type().const_float(value).into())
+            }
+            NodeKind::StringLiteral(literal_value)
+            | NodeKind::VerbatimStringLiteral(literal_value) => {
+                let decoded = literal::decode_string(&literal_value.raw)
+                    .map_err(|message| format!("invalid string literal: {message}"))?;
+                let BasicTypeEnum::ArrayType(array_type) = llvm_type else {
+                    return Ok(None);
+                };
+                let int_type = array_type.get_element_type().into_int_type();
+                let values: Vec<IntValue<'ctx>> = if decoded.unit_size == 1 {
+                    decoded
+                        .bytes
+                        .iter()
+                        .map(|byte| int_type.const_int(u64::from(*byte), false))
+                        .collect()
+                } else {
+                    decoded
+                        .bytes
+                        .chunks(decoded.unit_size as usize)
+                        .map(|chunk| {
+                            let mut value = 0u64;
+                            for (index, byte) in chunk.iter().enumerate() {
+                                value |= u64::from(*byte) << (8 * index);
+                            }
+                            int_type.const_int(value, false)
+                        })
+                        .collect()
+                };
+                Some(int_type.const_array(&values).into())
+            }
+            NodeKind::ArrayLiteral(literal_value) => {
+                let BasicTypeEnum::ArrayType(_array_type) = llvm_type else {
+                    return Ok(None);
+                };
+                let Type::Array { element, .. } = self.sema.types.get(ty).clone() else {
+                    return Ok(None);
+                };
+                let element_type = self.llvm_type(element)?.into_int_type();
+                let mut values = Vec::new();
+                for item in &literal_value.elements {
+                    let ArrayElement::Value(expression) = item else {
+                        return Ok(None);
+                    };
+                    let NodeKind::IntegerLiteral(literal) = self.ast.node(*expression).kind.clone()
+                    else {
+                        return Ok(None);
+                    };
+                    let value = literal::decode_integer(&literal.raw)
+                        .map_err(|message| format!("invalid integer literal: {message}"))?;
+                    values.push(element_type.const_int(value as u64, false));
+                }
+                Some(element_type.const_array(&values).into())
+            }
+            _ => return Ok(None),
+        };
+        let Some(initializer) = initializer else {
+            return Ok(None);
+        };
+        let global = self
+            .module
+            .add_global(llvm_type, None, &format!("nsc.literal.{}", node));
+        global.set_initializer(&initializer);
+        self.literal_globals.insert(node, global);
+        Ok(Some(global.as_pointer_value()))
+    }
+
     fn gen_lvalue(&mut self, node: NodeId) -> Result<Option<PointerValue<'ctx>>, String> {
+        if let Some(pointer) = self.literal_lvalue(node)? {
+            return Ok(Some(pointer));
+        }
         match self.ast.node(node).kind.clone() {
             NodeKind::This => {
                 let slot = self

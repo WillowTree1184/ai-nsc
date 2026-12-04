@@ -166,6 +166,7 @@ pub fn generate_module<'ctx>(
         launcher_initializers: Vec::new(),
         malloc_fn: None,
         free_fn: None,
+        exit_fn: None,
         typeinfo_globals: HashMap::new(),
         vtable_globals: HashMap::new(),
         interface_tables: HashMap::new(),
@@ -533,6 +534,7 @@ struct Generator<'ctx, 'a> {
     launcher_initializers: Vec<u32>,
     malloc_fn: Option<FunctionValue<'ctx>>,
     free_fn: Option<FunctionValue<'ctx>>,
+    exit_fn: Option<FunctionValue<'ctx>>,
     typeinfo_globals: HashMap<u32, GlobalValue<'ctx>>,
     vtable_globals: HashMap<u32, GlobalValue<'ctx>>,
     interface_tables: HashMap<u32, GlobalValue<'ctx>>,
@@ -585,8 +587,17 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             .module
             .get_function("free")
             .unwrap_or_else(|| self.module.add_function("free", free_type, None));
+        let exit_type = self
+            .context
+            .void_type()
+            .fn_type(&[self.context.i32_type().into()], false);
+        let exit = self
+            .module
+            .get_function("_exit")
+            .unwrap_or_else(|| self.module.add_function("_exit", exit_type, None));
         self.malloc_fn = Some(malloc);
         self.free_fn = Some(free);
+        self.exit_fn = Some(exit);
         Ok(())
     }
 
@@ -1318,6 +1329,42 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                                 .map_err(|error| format!("cannot return: {error}"))?;
                         }
                     }
+                }
+                crate::sema::FunctionBody::BuiltinTerminate => {
+                    let code = match function.get_nth_param(0) {
+                        Some(value) => {
+                            let value = value.into_int_value();
+                            if value.get_type().get_bit_width() < 32 {
+                                self.builder
+                                    .build_int_z_extend(
+                                        value,
+                                        self.context.i32_type(),
+                                        "terminate_code",
+                                    )
+                                    .map_err(|error| format!("cannot widen exit code: {error}"))?
+                            } else if value.get_type().get_bit_width() > 32 {
+                                self.builder
+                                    .build_int_truncate(
+                                        value,
+                                        self.context.i32_type(),
+                                        "terminate_code",
+                                    )
+                                    .map_err(|error| format!("cannot narrow exit code: {error}"))?
+                            } else {
+                                value
+                            }
+                        }
+                        None => self.context.i32_type().const_zero(),
+                    };
+                    let exit = self
+                        .exit_fn
+                        .ok_or_else(|| "_exit is not declared".to_string())?;
+                    self.builder
+                        .build_call(exit, &[code.into()], "terminate")
+                        .map_err(|error| format!("cannot emit Terminate: {error}"))?;
+                    self.builder
+                        .build_return(None)
+                        .map_err(|error| format!("cannot return: {error}"))?;
                 }
                 crate::sema::FunctionBody::BuiltinAllocate => {
                     let result_type = return_type.ok_or_else(|| {

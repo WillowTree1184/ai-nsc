@@ -5883,7 +5883,9 @@ impl<'a> Sema<'a> {
                 | FunctionBody::FreeBackingSet(_)
                 | FunctionBody::LocalBackingGet { .. }
                 | FunctionBody::LocalBackingSet { .. } => {}
-                FunctionBody::BuiltinAllocate | FunctionBody::BuiltinDeallocate => {}
+                FunctionBody::BuiltinAllocate
+                | FunctionBody::BuiltinDeallocate
+                | FunctionBody::BuiltinTerminate => {}
             }
             self.in_function_body = previous_in_body;
             // NOLAA never-disposed warning (§12.2): a unit that was never

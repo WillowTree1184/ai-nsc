@@ -50,7 +50,7 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] heap `[NOLAA(Abandon)]` / `[NOLAA(Bind, target)]` attributes
 - [ ] parameter/statement NOLAA modes (NoDemand/Borrow/Retain), SCC rules
 - [ ] NoDemand/Borrow/Retain linkable parameters and statement NoDemand
-- [ ] `Terminate` semantics (no dtors/finally/trap, exit code)
+- [x] `Terminate` semantics (no dtors/finally/trap, exit code)
 - [ ] allocator failure via `IAllocator` + `Terminate`; remove allocation exceptions
 
 ### Phase 3: built-ins/ABI/program

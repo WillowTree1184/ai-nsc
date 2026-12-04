@@ -455,6 +455,8 @@ pub enum FunctionBody {
     BuiltinAllocate,
     /// Built-In Library `DefaultAllocator.Deallocate` (§15.2).
     BuiltinDeallocate,
+    /// Built-In Library `Terminate` / `Terminate<T>(code)` (§15.2).
+    BuiltinTerminate,
     /// Read a module-level storage from a free accessor (§3.8.2).
     FreeBackingGet(u32),
     /// Write a module-level storage from a free accessor (§3.8.2).
@@ -2868,6 +2870,59 @@ impl<'a> Sema<'a> {
                     );
                     self.result.default_allocator_global = Some(global_index);
                 }
+            }
+            // Terminate/Terminate<T>(code) (§15.2): immediate termination
+            // without destructors, finally blocks or trap handling.
+            let integer4 = self.result.types.integer(true, 4);
+            for (parameters, mangled_name) in [
+                (Vec::new(), "Terminate"),
+                (
+                    vec![ParameterInfo {
+                        name: "code".to_string(),
+                        ty: integer4,
+                        by_ref: false,
+                        default: None,
+                        compile_time: false,
+                    }],
+                    "Terminate",
+                ),
+            ] {
+                let spellings = self.parameter_spellings(&parameters);
+                let mangled = mangle_function(&[], mangled_name, &spellings);
+                let index = self.result.functions.len() as u32;
+                self.result.functions.push(FunctionInfo {
+                    name: "Terminate".to_string(),
+                    scope: Vec::new(),
+                    node: NodeId::default(),
+                    body: Some(FunctionBody::BuiltinTerminate),
+                    parameters,
+                    wildcard: false,
+                    method_of: None,
+                    static_owner: None,
+                    is_virtual: false,
+                    is_override: false,
+                    is_sealed: false,
+                    accessibility: crate::ast::Accessibility::Public,
+                    calling_convention: None,
+                    scoped: Vec::new(),
+                    is_abstract: false,
+                    return_type: None,
+                    mangled,
+                    exposed_symbol: None,
+                    generic_parameters: Vec::new(),
+                    generic_arguments: Vec::new(),
+                    template: None,
+                    decl_scope: 0,
+                    generic_env: HashMap::new(),
+                    environment: false,
+                    captures: Vec::new(),
+                    constant_values: HashMap::new(),
+                    environment_facts: Vec::new(),
+                    environment_object_facts: Vec::new(),
+                    locals: Vec::new(),
+                    span: Span::default(),
+                });
+                self.declare_functions("Terminate".to_string(), index);
             }
             // Generic iterator interfaces (§15.2).
             self.push_builtin_interface_template(

@@ -6341,3 +6341,22 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 2);
 }
+
+#[test]
+fn draft_1173_terminate_bypasses_finally() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local value: integer(4) = 0;
+    trap
+    {
+        Terminate(7);
+    }
+    finally
+    {
+        value = 1;
+    }
+    return value;
+}";
+    assert_eq!(run_program(source), 7);
+}

@@ -6387,3 +6387,17 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 1);
 }
+
+#[test]
+fn draft_1173_decimal_fractional_literals() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local wide: decimal(16) = 1.5 + 2.25;
+    if (wide == 3.75) { return 1; }
+    local narrow: decimal(4) = 0.5 + 0.25;
+    if (narrow == 0.75) { return 2; }
+    return 0;
+}";
+    assert_eq!(run_program(source), 1);
+}

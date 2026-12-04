@@ -10047,6 +10047,9 @@ impl<'a> Sema<'a> {
                 }
                 return Some(expected);
             }
+            if matches!(self.type_of(expected), Type::Decimal { .. }) {
+                return Some(expected);
+            }
             self.error(
                 self.span_of(node),
                 format!(

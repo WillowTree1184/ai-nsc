@@ -5732,6 +5732,9 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             }
             NodeKind::FloatLiteral(literal_value) => {
                 let ty = self.type_of(node);
+                if let Type::Decimal { bytes } = self.sema.types.get(ty).clone() {
+                    return self.gen_decimal_float_literal(&literal_value.raw, bytes);
+                }
                 let llvm_type = self.llvm_type(ty)?;
                 let value = literal::decode_float(&literal_value.raw)
                     .map_err(|message| format!("invalid float literal: {message}"))?;
@@ -8510,6 +8513,55 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             }
             _ => Ok(None),
         }
+    }
+
+    /// Converts a decimal floating literal into a BID value at runtime by
+    /// constructing the integer coefficient and applying its decimal scale.
+    fn gen_decimal_float_literal(
+        &mut self,
+        raw: &str,
+        bytes: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let raw = raw.trim();
+        let (negative, mantissa, exponent) =
+            if let Some((mantissa, exponent)) = raw.split_once(['e', 'E']) {
+                let exponent: i32 = exponent
+                    .parse()
+                    .map_err(|_| "invalid decimal literal exponent".to_string())?;
+                (
+                    mantissa.starts_with('-'),
+                    mantissa.trim_start_matches('-'),
+                    exponent,
+                )
+            } else {
+                (raw.starts_with('-'), raw.trim_start_matches('-'), 0)
+            };
+        let (integer_part, fraction_part) = mantissa
+            .split_once('.')
+            .map_or((mantissa, ""), |(integer, fraction)| (integer, fraction));
+        let digits = format!("{integer_part}{fraction_part}");
+        let digits = digits.trim_start_matches('0');
+        let coefficient: i64 = if digits.is_empty() {
+            0
+        } else {
+            digits
+                .parse()
+                .map_err(|_| "decimal literal coefficient is too large".to_string())?
+        };
+        let scale = exponent - fraction_part.len() as i32;
+        let mut value = self.gen_decimal_integer_literal(bytes, coefficient)?;
+        let ten = self.gen_decimal_integer_literal(bytes, 10)?;
+        for _ in 0..scale.unsigned_abs() {
+            value = if scale > 0 {
+                self.gen_decimal_binary(BinaryOp::Multiply, value, ten, bytes)?
+            } else {
+                self.gen_decimal_binary(BinaryOp::Divide, value, ten, bytes)?
+            };
+        }
+        if negative {
+            value = self.gen_decimal_negate(bytes, value)?;
+        }
+        Ok(value)
     }
 
     /// Converts an integer literal to a BID decimal value.

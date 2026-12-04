@@ -62,7 +62,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] decimal types parse (decimal semantics/BID pending)
 - [x] decimal type layout + special NotANumber/Infinite + `is decimal.NotANumber`
 - [x] decimal BID add/sub/mul/div, comparisons and negation via libgcc
-- [ ] decimal casts and float-literal (non-integer) inference ABI
+- [x] decimal fractional literals (coefficient + decimal scale at runtime)
+- [ ] decimal casts (int/float/other decimal widths) ABI
 - [x] address-taken literals get unique mutable whole-program storage
 - [x] static fields and static value constants removed (diagnosed)
 

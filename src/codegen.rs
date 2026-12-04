@@ -8019,6 +8019,188 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         self.convert(value, source_type, target_type)
     }
 
+    /// Converts between decimal widths with libgcc BID conversion helpers.
+    fn convert_decimal_width(
+        &mut self,
+        value: BasicValueEnum<'ctx>,
+        from: u8,
+        to: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        if from == to {
+            return Ok(value);
+        }
+        let name = match (from, to) {
+            (4, 8) => "__bid32_to_bid64",
+            (4, 16) => "__bid32_to_bid128",
+            (8, 4) => "__bid64_to_bid32",
+            (8, 16) => "__bid64_to_bid128",
+            (16, 4) => "__bid128_to_bid32",
+            (16, 8) => "__bid128_to_bid64",
+            _ => return Err("unsupported decimal width conversion".to_string()),
+        };
+        let source_type: BasicTypeEnum<'ctx> = match from {
+            4 => self.context.i32_type().into(),
+            8 => self.context.i64_type().into(),
+            _ => self.context.i128_type().into(),
+        };
+        let target_type: BasicTypeEnum<'ctx> = match to {
+            4 => self.context.i32_type().into(),
+            8 => self.context.i64_type().into(),
+            _ => self.context.i128_type().into(),
+        };
+        let function = self.bid_function(name, &[source_type], target_type)?;
+        self.builder
+            .build_call(function, &[value.into()], "decimal_cast")
+            .map_err(|error| format!("cannot convert decimal width: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal width conversion produced no value".to_string())
+    }
+
+    /// Converts decimal to integer via BID rounding-to-nearest conversion.
+    fn convert_decimal_to_integer(
+        &mut self,
+        value: BasicValueEnum<'ctx>,
+        from: u8,
+        signed: bool,
+        to: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let (value, width) = if from == 4 {
+            let widened = self.convert_decimal_width(value, 4, 8)?;
+            (widened.into_int_value(), 8)
+        } else {
+            (value.into_int_value(), from)
+        };
+        let suffix = if signed { "int" } else { "uint" };
+        let bits = u32::from(to) * 8;
+        let function_name = if width == 8 {
+            format!("__bid64_to_{suffix}{bits}_rnint")
+        } else {
+            format!("__bid128_to_{suffix}{bits}_rnint")
+        };
+        let input: BasicTypeEnum<'ctx> = if width == 8 {
+            self.context.i64_type().into()
+        } else {
+            self.context.i128_type().into()
+        };
+        let output: BasicTypeEnum<'ctx> = if bits <= 32 {
+            self.context.i32_type().into()
+        } else {
+            self.context.i64_type().into()
+        };
+        let function = self.bid_function(&function_name, &[input], output)?;
+        let converted = self
+            .builder
+            .build_call(function, &[value.into()], "decimal_to_int")
+            .map_err(|error| format!("cannot convert decimal: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal conversion produced no value".to_string())?
+            .into_int_value();
+        let target_type = self.int_type(to);
+        if bits == 32 && to < 4 {
+            Ok(self
+                .builder
+                .build_int_truncate(converted, target_type, "decimal_int")
+                .map_err(|error| format!("cannot narrow integer: {error}"))?
+                .into())
+        } else {
+            Ok(converted.into())
+        }
+    }
+
+    /// Converts an integer value to a BID decimal of the requested width.
+    fn convert_integer_to_decimal(
+        &mut self,
+        value: BasicValueEnum<'ctx>,
+        signed: bool,
+        to: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let from = value.into_int_value();
+        let bits = from.get_type().get_bit_width();
+        let wide = if bits < 64 {
+            if signed {
+                self.builder
+                    .build_int_s_extend(from, self.context.i64_type(), "decimal_int64")
+            } else {
+                self.builder
+                    .build_int_z_extend(from, self.context.i64_type(), "decimal_uint64")
+            }
+            .map_err(|error| format!("cannot widen integer: {error}"))?
+        } else if bits > 64 {
+            self.builder
+                .build_int_truncate(from, self.context.i64_type(), "decimal_int64")
+                .map_err(|error| format!("cannot narrow integer: {error}"))?
+        } else {
+            from
+        };
+        let function_name = if signed {
+            "__bid64_from_int64"
+        } else {
+            "__bid64_from_uint64"
+        };
+        let function = self.bid_function(
+            function_name,
+            &[self.context.i64_type().into()],
+            self.context.i64_type().into(),
+        )?;
+        let converted = self
+            .builder
+            .build_call(function, &[wide.into()], "decimal_from_int")
+            .map_err(|error| format!("cannot convert integer: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "integer conversion produced no value".to_string())?;
+        match to {
+            8 => Ok(converted),
+            4 => self.convert_decimal_width(converted, 8, 4),
+            _ => self.convert_decimal_width(converted, 8, 16),
+        }
+    }
+
+    /// Converts decimal to binary float via libgcc.
+    fn convert_decimal_to_float(
+        &mut self,
+        value: BasicValueEnum<'ctx>,
+        from: u8,
+        to: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let (value, width) = if from == 4 {
+            let widened = self.convert_decimal_width(value, 4, 8)?;
+            (widened.into_int_value(), 8)
+        } else {
+            (value.into_int_value(), from)
+        };
+        let name = if width == 8 {
+            if to == 4 {
+                "__bid64_to_binary32"
+            } else {
+                "__bid64_to_binary64"
+            }
+        } else if to == 4 {
+            "__bid128_to_binary32"
+        } else {
+            "__bid128_to_binary64"
+        };
+        let input: BasicTypeEnum<'ctx> = if width == 8 {
+            self.context.i64_type().into()
+        } else {
+            self.context.i128_type().into()
+        };
+        let output: BasicTypeEnum<'ctx> = if to == 4 {
+            self.context.f32_type().into()
+        } else {
+            self.context.f64_type().into()
+        };
+        let function = self.bid_function(name, &[input], output)?;
+        self.builder
+            .build_call(function, &[value.into()], "decimal_to_float")
+            .map_err(|error| format!("cannot convert decimal to float: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal conversion produced no value".to_string())
+    }
+
     fn convert(
         &mut self,
         value: BasicValueEnum<'ctx>,
@@ -8032,6 +8214,28 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         let target_kind = self.sema.types.get(target).clone();
         let target_llvm = self.llvm_type(target)?;
         match (&source_kind, &target_kind) {
+            (Type::Decimal { bytes }, Type::Decimal { bytes: to_bytes }) => {
+                self.convert_decimal_width(value, *bytes, *to_bytes)
+            }
+            (
+                Type::Decimal { bytes },
+                Type::Integer {
+                    signed,
+                    bytes: to_bytes,
+                },
+            ) => self.convert_decimal_to_integer(value, *bytes, *signed, *to_bytes),
+            (Type::Integer { signed, .. }, Type::Decimal { bytes }) => {
+                self.convert_integer_to_decimal(value, *signed, *bytes)
+            }
+            (Type::Boolean, Type::Decimal { bytes }) => {
+                self.convert_integer_to_decimal(value, false, *bytes)
+            }
+            (Type::Decimal { bytes }, Type::Float { bytes: to_bytes }) => {
+                self.convert_decimal_to_float(value, *bytes, *to_bytes)
+            }
+            (Type::Float { .. }, Type::Decimal { .. }) => {
+                Err("float-to-decimal conversions are not implemented yet".to_string())
+            }
             (Type::Boolean, Type::Integer { .. }) => {
                 let from = value.into_int_value();
                 let target_int = target_llvm.into_int_type();

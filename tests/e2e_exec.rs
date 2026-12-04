@@ -6401,3 +6401,20 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 1);
 }
+
+#[test]
+fn draft_1173_decimal_explicit_conversions() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local d: decimal(16) = 1.5;
+    local i: integer(4) = d as integer(4);
+    local j: integer(4) = 3;
+    local e: decimal(8) = j as decimal(8);
+    local narrow: decimal(4) = d as decimal(4);
+    local f: float(8) = d as float(8);
+    if (i == 2 && e == 3 && narrow == 1.5 && f == 1.5) { return 1; }
+    return 0;
+}";
+    assert_eq!(run_program(source), 1);
+}

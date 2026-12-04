@@ -11163,8 +11163,8 @@ impl<'a> Sema<'a> {
         match (&from_type, &to_type) {
             // Numeric and boolean conversions (§3.2).
             (
-                Type::Integer { .. } | Type::Float { .. } | Type::Boolean,
-                Type::Integer { .. } | Type::Float { .. } | Type::Boolean,
+                Type::Integer { .. } | Type::Float { .. } | Type::Decimal { .. } | Type::Boolean,
+                Type::Integer { .. } | Type::Float { .. } | Type::Decimal { .. } | Type::Boolean,
             ) => true,
             // Pointer conversions.
             (Type::Pointer { .. }, Type::Pointer { .. }) => true,

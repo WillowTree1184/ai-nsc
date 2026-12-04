@@ -6284,3 +6284,15 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 1);
 }
+
+#[test]
+fn draft_1173_compile_time_if_brackets_and_else_if() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local value: integer(4) = 0;
+    #if false [ value = 1; ] else if true [ value = 2; ] else [ value = 3; ]
+    return value;
+}";
+    assert_eq!(run_program(source), 2);
+}

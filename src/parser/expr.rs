@@ -201,6 +201,7 @@ impl<'a> Parser<'a> {
                         }),
                     );
                 }
+                TokenKind::LeftBracket if self.stop_at_branch_bracket => break,
                 TokenKind::LeftBracket => {
                     self.bump();
                     let index = self.parse_expression()?;

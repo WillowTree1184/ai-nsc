@@ -77,6 +77,8 @@ pub(crate) struct Parser<'a> {
     shadow_scopes: Vec<std::collections::HashSet<String>>,
     /// Set while consuming a `@keyword` forced keyword (§2.4).
     forced_keyword: bool,
+    /// Stop postfix `[...]` indexing at a Draft 1.173 `#if` branch bracket.
+    pub(crate) stop_at_branch_bracket: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -94,6 +96,7 @@ impl<'a> Parser<'a> {
             errors: Vec::new(),
             shadow_scopes: vec![std::collections::HashSet::new()],
             forced_keyword: false,
+            stop_at_branch_bracket: false,
         }
     }
 
@@ -1232,10 +1235,15 @@ impl<'a> Parser<'a> {
         let mut statements = Vec::new();
         while !self.at(TokenKind::RightBrace) && !self.at_end() {
             let before = self.position;
+            let mut compile_time_if = false;
             if let Some(statement) = self.parse_statement() {
+                compile_time_if =
+                    matches!(self.ast.node(statement).kind, NodeKind::CompileTimeIf(_));
                 statements.push(statement);
             }
-            self.expect_statement_terminator();
+            if !compile_time_if {
+                self.expect_statement_terminator();
+            }
             if self.position == before {
                 self.bump();
             }
@@ -2665,22 +2673,7 @@ impl<'a> Parser<'a> {
         let start_token = self.position;
         self.bump(); // '#'
         if self.eat(TokenKind::If) {
-            let condition = self.parse_expression()?;
-            let then_block = self.parse_block()?;
-            let else_block = if self.eat(TokenKind::Else) {
-                self.parse_block()
-            } else {
-                None
-            };
-            let span = self.span_between(start_token, self.position);
-            return Some(self.ast.push(
-                span,
-                NodeKind::CompileTimeIf(CompileTimeIfStmt {
-                    condition,
-                    then_block,
-                    else_block,
-                }),
-            ));
+            return self.parse_compile_time_if_tail(start_token);
         }
         if self.eat(TokenKind::LeftParen) {
             // `#( expression )` as a statement is a compile-time expression
@@ -2695,6 +2688,75 @@ impl<'a> Parser<'a> {
         let block = self.parse_block()?;
         let span = self.span_between(start_token, self.position);
         Some(self.ast.push(span, NodeKind::CompileTimeBlock(block)))
+    }
+
+    /// Parses a compile-time `if` after the `if` keyword. Draft 1.173 uses
+    /// `[ ... ]` branches and `else if` chains; legacy `{ ... }` branches are
+    /// still accepted during the migration.
+    fn parse_compile_time_if_tail(&mut self, start_token: usize) -> Option<NodeId> {
+        let previous_stop = self.stop_at_branch_bracket;
+        self.stop_at_branch_bracket = true;
+        let condition = self.parse_expression();
+        self.stop_at_branch_bracket = previous_stop;
+        let condition = condition?;
+        let then_block = self.parse_compile_time_branch()?;
+        let else_block = if self.eat(TokenKind::Else) {
+            if self.eat(TokenKind::If) {
+                let nested = self.parse_compile_time_if_tail(start_token)?;
+                let span = self.span_of(nested);
+                let block = self.ast.push(span, NodeKind::Block(vec![nested]));
+                Some(block)
+            } else {
+                self.parse_compile_time_branch()
+            }
+        } else {
+            None
+        };
+        let span = self.span_between(start_token, self.position);
+        Some(self.ast.push(
+            span,
+            NodeKind::CompileTimeIf(CompileTimeIfStmt {
+                condition,
+                then_block,
+                else_block,
+            }),
+        ))
+    }
+
+    /// Parses a `#if` branch: `[ ... ]` (Draft 1.173) or `{ ... }` (legacy).
+    fn parse_compile_time_branch(&mut self) -> Option<NodeId> {
+        let start_token = self.position;
+        let right = if self.at(TokenKind::LeftBracket) {
+            self.bump();
+            TokenKind::RightBracket
+        } else if self.at(TokenKind::LeftBrace) {
+            self.bump();
+            TokenKind::RightBrace
+        } else {
+            self.error_here("expected '[' or '{' to start a compile-time branch");
+            return None;
+        };
+        self.push_shadow_scope();
+        let mut statements = Vec::new();
+        while !self.at(right) && !self.at_end() {
+            let before = self.position;
+            let mut compile_time_if = false;
+            if let Some(statement) = self.parse_statement() {
+                compile_time_if =
+                    matches!(self.ast.node(statement).kind, NodeKind::CompileTimeIf(_));
+                statements.push(statement);
+            }
+            if !compile_time_if {
+                self.expect_statement_terminator();
+            }
+            if self.position == before {
+                self.bump();
+            }
+        }
+        self.expect(right, "closing bracket of a compile-time branch");
+        self.pop_shadow_scope();
+        let span = self.span_between(start_token, self.position);
+        Some(self.ast.push(span, NodeKind::Block(statements)))
     }
 
     fn parse_expression_statement(&mut self, start_token: usize) -> Option<NodeId> {

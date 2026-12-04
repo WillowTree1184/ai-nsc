@@ -37,7 +37,7 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [ ] `operate` / `operate construct` / `operate destruct`
 - [ ] attributes `[Attribute(...)]`
 - [ ] `[Clobber(...)] assembly` replacing `assembly with clobber(...)`
-- [ ] `#if [ ... ]` and `else if`
+- [x] `#if [ ... ]` and `else if`
 - [ ] remove legacy spellings: `function`, `pointer`, `array(...)`, old fixed form,
       `operator`, `assembly with clobber`, old `NOLAA.*` API
 

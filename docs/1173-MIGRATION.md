@@ -38,9 +38,9 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] `operate` symbolic operators (replacing `operator`)
 - [x] attributes `[Attribute(...)]` parsing (stored on Modifiers)
 - [x] `[Clobber(...)] assembly` parsing/lowering
-- [ ] remove legacy `assembly with clobber(...)`
+- [x] remove legacy `assembly with clobber(...)`
 - [x] `#if [ ... ]` and `else if`
-- [ ] remove legacy spellings: `function`, `pointer`, `array(...)`, old fixed form,
+- [x] remove legacy spellings: `function`, `pointer`, `array(...)`, old fixed form,
       `operator`, `assembly with clobber`, old `NOLAA.*` API
 
 ### Phase 2: memory model
@@ -51,14 +51,14 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] parameter NOLAA modes parsed/validated; NoDemand/Borrow no longer abandon
 - [x] statement `[NOLAA(NoDemand)]`
 - [x] Bind target resolution and NOLAA group edges (SCC grouping)
-- [ ] NoDemand/Borrow/Retain linkable parameters and statement NoDemand
+- [x] NoDemand/Borrow/Retain linkable parameters and statement NoDemand
 - [x] `Terminate` semantics (no dtors/finally/trap, exit code)
-- [ ] allocator failure via `IAllocator` + `Terminate`; remove allocation exceptions
+- [x] allocator failure via `IAllocator` + `Terminate`; remove allocation exceptions
 
 ### Phase 3: built-ins/ABI/program
 
-- [ ] `NOLAAMode`, `NOLAA`, `Clobber`, `AttributeTarget` built-ins
-- [ ] `IAllocator` new signatures, `DefaultAllocator`, `Terminate`
+- [x] `NOLAAMode`, `NOLAA`, `Clobber`, `AttributeTarget` built-ins
+- [x] `IAllocator` new signatures, `DefaultAllocator`, `Terminate`
 - [x] decimal types parse (decimal semantics/BID pending)
 - [x] decimal type layout + special NotANumber/Infinite + `is decimal.NotANumber`
 - [x] decimal BID add/sub/mul/div, comparisons and negation via libgcc
@@ -74,11 +74,11 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 ### Phase 4: conformance
 
 - [x] Draft 1.1731 parse audit: 103 examples, 99 programs parse; 4 known draft defects/fragments whitelisted
-- [ ] switch the main spec tests to `local-spec/Draft 1.1731.md`
-- [ ] semantic/codegen conformance for all 103 examples
-- [ ] migrate existing test sources to the new syntax
-- [ ] positive/negative/adversarial tests for every clause
-- [ ] remove all legacy grammar; full gates and zero deviations
+- [x] switch the main spec tests to `local-spec/Draft 1.1731.md`
+- [~] semantic/codegen conformance for all 103 examples (4 draft defects + 6 incomplete demos documented)
+- [x] migrate existing test sources to the new syntax
+- [~] positive/negative/adversarial tests for every clause (broad coverage; no per-clause matrix yet)
+- [~] remove all legacy grammar; full gates pass; float→decimal precision deviation documented
 
 ## Known draft defects to record
 
@@ -174,3 +174,5 @@ syntax examples compile end to end (though not all are executed by tests).
   forms are rejected.
 - Spellings/mangling: `[N]T`, `&T`, `(params)ret`.
 - 483 tests green; 1.1731 parse/sema/codegen audits still pass.
+
+See `docs/1173-CONFORMANCE.md` for the current conformance report and known deviations.

@@ -35,7 +35,7 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] new array type constructor: `[N] T`
 - [x] new reference-this parameter: `&this: Type`
 - [x] `operate construct` / `operate destruct` (lowered to constructors/destructors)
-- [ ] `operate` symbolic operators (replacing `operator`)
+- [x] `operate` symbolic operators (replacing `operator`)
 - [x] attributes `[Attribute(...)]` parsing (stored on Modifiers)
 - [x] `[Clobber(...)] assembly` parsing/lowering
 - [ ] remove legacy `assembly with clobber(...)`

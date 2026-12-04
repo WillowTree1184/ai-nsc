@@ -6329,3 +6329,31 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 7);
 }
+
+#[test]
+fn draft_1173_operate_symbolic_operator() {
+    let source = "\
+class V
+{
+    public X: integer(4);
+    extension
+    {
+        public operate construct: (&this: V, x: integer(4))
+        {
+            this.X = x;
+        }
+        operate +(left: V, right: V): V
+        {
+            return V(left.X + right.X);
+        }
+    }
+}
+fixed Main: () integer(4)
+{
+    local a: V = V(1);
+    local b: V = V(2);
+    local c: V = a + b;
+    return c.X;
+}";
+    assert_eq!(run_program(source), 3);
+}

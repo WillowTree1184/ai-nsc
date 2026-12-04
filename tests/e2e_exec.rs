@@ -2756,47 +2756,29 @@ class ArenaAllocator : IAllocator
 
     extension
     {
-        public fixed Allocate(this: &ArenaAllocator, size: cardinal(8), alignment: cardinal(8)): Result<pointer; AllocateFailedException>
+        public fixed Allocate: (&this: ArenaAllocator, size: cardinal(8), alignment: cardinal(8)) pointer
         {
             local origin: pointer integer(1) = &this.Buffer[0];
             local address: pointer integer(1) = origin + (this.Offset as integer(8));
             this.Offset += size;
-            return Result<pointer; AllocateFailedException>.Value((address as pointer));
+            return address as pointer;
         }
 
-        public fixed Deallocate(this: &ArenaAllocator, block: pointer): Result<; DeallocateFailedException>
+        public fixed Deallocate: (&this: ArenaAllocator, block: pointer)
         {
-            return Result<; DeallocateFailedException>.Value;
-        }
-    }
-}
-
-class FailingAllocator : IAllocator
-{
-    extension
-    {
-        public fixed Allocate(this: &FailingAllocator, size: cardinal(8), alignment: cardinal(8)): Result<pointer; AllocateFailedException>
-        {
-            return Result<pointer; AllocateFailedException>.Alternative(AllocateFailedException());
-        }
-
-        public fixed Deallocate(this: &FailingAllocator, block: pointer): Result<; DeallocateFailedException>
-        {
-            return Result<; DeallocateFailedException>.Value;
         }
     }
 }
 
 fixed Arena: ArenaAllocator = ArenaAllocator();
 fixed Allocator: IAllocator = Arena;
-fixed Failing: IAllocator = FailingAllocator();
 
 structure Node
 {
     public Value: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap(Allocator) first: Node = Node();
     first.Value = 7;
@@ -2805,22 +2787,10 @@ fixed Main(): integer(4)
     local result: integer(4) = first.Value + second.Value;
     dispose(first);
     dispose(second);
-
-    local caught: integer(4) = 0;
-    trap
-    {
-        heap(Failing) broken: Node = Node();
-        broken.Value = 1;
-        dispose(broken);
-    }
-    catch error: AllocateFailedException
-    {
-        caught = 2;
-    }
-    return result + (Arena.Offset as integer(4)) + caught;
+    return result + (Arena.Offset as integer(4));
 }";
-    // 7 + 4 + two 4-byte node allocations + the caught failure path
-    assert_eq!(run_program(source), 21);
+    // 7 + 4 + two 4-byte node allocations (no allocation-failure exception in 1.173)
+    assert_eq!(run_program(source), 19);
 }
 
 #[test]
@@ -3015,18 +2985,17 @@ class CountingAllocator : IAllocator
 {
     extension
     {
-        public fixed Allocate(this: &CountingAllocator, size: cardinal(8), alignment: cardinal(8)): Result<pointer; AllocateFailedException>
+        public fixed Allocate: (&this: CountingAllocator, size: cardinal(8), alignment: cardinal(8)) pointer
         {
             local origin: pointer integer(1) = &Arena.Buffer[0];
             local address: pointer integer(1) = origin + (Arena.Offset as integer(8));
             Arena.Offset += size;
-            return Result<pointer; AllocateFailedException>.Value((address as pointer));
+            return address as pointer;
         }
 
-        public fixed Deallocate(this: &CountingAllocator, block: pointer): Result<; DeallocateFailedException>
+        public fixed Deallocate: (&this: CountingAllocator, block: pointer)
         {
             Stats.Deallocations += 1;
-            return Result<; DeallocateFailedException>.Value;
         }
     }
 }

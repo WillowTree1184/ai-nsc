@@ -1367,14 +1367,6 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                         .map_err(|error| format!("cannot return: {error}"))?;
                 }
                 crate::sema::FunctionBody::BuiltinAllocate => {
-                    let result_type = return_type.ok_or_else(|| {
-                        "DefaultAllocator.Allocate must return a Result".to_string()
-                    })?;
-                    let result_llvm = self.llvm_type(result_type)?;
-                    let Type::Named(result_index) = self.sema.types.get(result_type).clone() else {
-                        return Err("Allocate result type is not a variant".to_string());
-                    };
-                    let payload_offset = self.sema.type_defs[result_index as usize].payload_offset;
                     let size = function
                         .get_nth_param(1)
                         .ok_or_else(|| "Allocate has no size parameter".to_string())?
@@ -1394,76 +1386,31 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                     };
                     let failed = self
                         .builder
-                        .build_int_compare(
-                            IntPredicate::EQ,
-                            self.builder
-                                .build_ptr_to_int(
-                                    pointer,
-                                    self.context.i64_type(),
-                                    "allocation_bits",
-                                )
-                                .map_err(|error| format!("cannot check allocation: {error}"))?,
-                            self.context.i64_type().const_zero(),
-                            "allocation_failed",
-                        )
+                        .build_is_null(pointer, "allocation_failed")
                         .map_err(|error| format!("cannot check allocation: {error}"))?;
-                    let slot = self
-                        .builder
-                        .build_alloca(result_llvm, "allocate_result")
-                        .map_err(|error| format!("cannot allocate result: {error}"))?;
-                    let tag_slot =
-                        self.address_with_size(slot, 1, self.context.i64_type().const_zero())?;
-                    let payload_slot = self.address_with_size(
-                        slot,
-                        1,
-                        self.context.i64_type().const_int(payload_offset, false),
-                    )?;
-                    let ok_block = self.context.append_basic_block(function, "allocate_ok");
                     let fail_block = self.context.append_basic_block(function, "allocate_fail");
-                    let done_block = self.context.append_basic_block(function, "allocate_done");
+                    let ok_block = self.context.append_basic_block(function, "allocate_ok");
                     self.builder
                         .build_conditional_branch(failed, fail_block, ok_block)
                         .map_err(|error| format!("cannot branch: {error}"))?;
                     self.builder.position_at_end(ok_block);
                     self.builder
-                        .build_store(tag_slot, self.context.i8_type().const_zero())
-                        .map_err(|error| format!("cannot store result: {error}"))?;
-                    self.builder
-                        .build_store(payload_slot, pointer)
-                        .map_err(|error| format!("cannot store result: {error}"))?;
-                    self.builder
-                        .build_unconditional_branch(done_block)
-                        .map_err(|error| format!("cannot branch: {error}"))?;
-                    self.builder.position_at_end(fail_block);
-                    let failure_type = self
-                        .sema
-                        .type_defs
-                        .iter()
-                        .position(|definition| {
-                            definition.qualified_name == "AllocateFailedException"
-                        })
-                        .and_then(|index| self.builtin_exceptions.get(&(index as u32)).copied());
-                    let failure = match failure_type {
-                        Some(global) => global.as_pointer_value(),
-                        None => self.context.ptr_type(AddressSpace::default()).const_zero(),
-                    };
-                    self.builder
-                        .build_store(tag_slot, self.context.i8_type().const_int(1, false))
-                        .map_err(|error| format!("cannot store result: {error}"))?;
-                    self.builder
-                        .build_store(payload_slot, failure)
-                        .map_err(|error| format!("cannot store result: {error}"))?;
-                    self.builder
-                        .build_unconditional_branch(done_block)
-                        .map_err(|error| format!("cannot branch: {error}"))?;
-                    self.builder.position_at_end(done_block);
-                    let result = self
-                        .builder
-                        .build_load(result_llvm, slot, "allocate_result_value")
-                        .map_err(|error| format!("cannot load result: {error}"))?;
-                    self.builder
-                        .build_return(Some(&result))
+                        .build_return(Some(&pointer))
                         .map_err(|error| format!("cannot return: {error}"))?;
+                    self.builder.position_at_end(fail_block);
+                    let exit = self
+                        .exit_fn
+                        .ok_or_else(|| "_exit is not declared".to_string())?;
+                    self.builder
+                        .build_call(
+                            exit,
+                            &[self.context.i32_type().const_int(1, false).into()],
+                            "terminate",
+                        )
+                        .map_err(|error| format!("cannot emit Terminate: {error}"))?;
+                    self.builder
+                        .build_unreachable()
+                        .map_err(|error| format!("cannot emit unreachable: {error}"))?;
                 }
                 crate::sema::FunctionBody::BuiltinDeallocate => {
                     let block = function
@@ -1475,12 +1422,8 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                     self.builder
                         .build_call(free, &[block.into()], "deallocate")
                         .map_err(|error| format!("cannot deallocate: {error}"))?;
-                    let result_type =
-                        return_type.ok_or_else(|| "Deallocate must return a Result".to_string())?;
-                    let result_llvm = self.llvm_type(result_type)?;
-                    let zero = result_llvm.const_zero();
                     self.builder
-                        .build_return(Some(&zero))
+                        .build_return(None)
                         .map_err(|error| format!("cannot return: {error}"))?;
                 }
                 crate::sema::FunctionBody::LocalBackingGet { parameter } => {
@@ -2412,8 +2355,9 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         Ok(())
     }
 
-    /// Calls an allocator's `Allocate` and returns the allocated pointer, throwing
-    /// `AllocateFailedException` when the Result carries an alternative (§5.4).
+    /// Calls an allocator's `Allocate` and returns the allocated pointer
+    /// (§5.6, Draft 1.173). Allocation failure is handled inside the allocator
+    /// by calling `Terminate`; no failure value is returned.
     fn gen_allocator_allocate(
         &mut self,
         allocator: PointerValue<'ctx>,
@@ -2432,121 +2376,10 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                 .into(),
         ];
         let call = self.gen_interface_call(allocator, interface_index, method, &arguments)?;
-        let result_type = self.sema.functions[method as usize]
-            .return_type
-            .ok_or_else(|| "Allocate must return a Result".to_string())?;
-        let result_llvm = self.instance_llvm_type(result_type)?;
-        let result_slot = self
-            .builder
-            .build_alloca(result_llvm, "allocate_result")
-            .map_err(|error| format!("cannot allocate result: {error}"))?;
-        let value = match call.try_as_basic_value() {
-            ValueKind::Basic(value) => value,
-            ValueKind::Instruction(_) => return Err("Allocate produced no result".to_string()),
-        };
-        self.builder
-            .build_store(result_slot, value)
-            .map_err(|error| format!("cannot store allocation result: {error}"))?;
-        let Type::Named(result_index) = self.sema.types.get(result_type).clone() else {
-            return Err("Allocate must return a variant".to_string());
-        };
-        let payload_offset = self.sema.type_defs[result_index as usize].payload_offset;
-        let ok_block = self.current_llvm_function()?;
-        let _ = ok_block;
-        let function = self.current_llvm_function()?;
-        let ok_block = self.context.append_basic_block(function, "allocated");
-        let fail_block = self.context.append_basic_block(function, "allocate_failed");
-        let merge_block = self.context.append_basic_block(function, "allocate_done");
-        let tag = self
-            .builder
-            .build_load(self.context.i8_type(), result_slot, "result_tag")
-            .map_err(|error| format!("cannot load result tag: {error}"))?
-            .into_int_value();
-        let is_value = self
-            .builder
-            .build_int_compare(
-                IntPredicate::EQ,
-                tag,
-                self.context.i8_type().const_zero(),
-                "is_value",
-            )
-            .map_err(|error| format!("cannot compare result tag: {error}"))?;
-        self.builder
-            .build_conditional_branch(is_value, ok_block, fail_block)
-            .map_err(|error| format!("cannot branch: {error}"))?;
-        self.builder.position_at_end(ok_block);
-        let pointer = self
-            .builder
-            .build_load(
-                self.context.ptr_type(AddressSpace::default()),
-                self.address_with_size(
-                    result_slot,
-                    1,
-                    self.context.i64_type().const_int(payload_offset, false),
-                )?,
-                "allocated_pointer",
-            )
-            .map_err(|error| format!("cannot load allocated pointer: {error}"))?
-            .into_pointer_value();
-        self.builder
-            .build_unconditional_branch(merge_block)
-            .map_err(|error| format!("cannot branch: {error}"))?;
-        self.builder.position_at_end(fail_block);
-        let exception = self
-            .builder
-            .build_load(
-                self.context.ptr_type(AddressSpace::default()),
-                self.address_with_size(
-                    result_slot,
-                    1,
-                    self.context.i64_type().const_int(payload_offset, false),
-                )?,
-                "allocate_exception",
-            )
-            .map_err(|error| format!("cannot load allocation exception: {error}"))?;
-        // Transfer the failure to the innermost trap (or abort when unhandled),
-        // then continue with the success path only.
-        let trap_frame = self
-            .trap_stack
-            .iter()
-            .rev()
-            .find(|frame| !frame.is_handler)
-            .map(|frame| (frame.exception_slot, frame.dispatch));
-        match trap_frame {
-            Some((exception_slot, dispatch)) => {
-                let typeinfo = self
-                    .load_pointer_at(exception.into_pointer_value(), self.pointer_byte_offset(1))?;
-                let typeinfo_slot = self.address_with_size(
-                    exception_slot,
-                    1,
-                    self.context.i64_type().const_zero(),
-                )?;
-                let payload_slot = self.address_with_size(
-                    exception_slot,
-                    1,
-                    self.context
-                        .i64_type()
-                        .const_int(self.pointer_byte_offset(1), false),
-                )?;
-                self.builder
-                    .build_store(typeinfo_slot, typeinfo)
-                    .map_err(|error| format!("cannot store exception: {error}"))?;
-                self.builder
-                    .build_store(payload_slot, exception)
-                    .map_err(|error| format!("cannot store exception: {error}"))?;
-                self.builder
-                    .build_unconditional_branch(dispatch)
-                    .map_err(|error| format!("cannot transfer exception: {error}"))?;
-            }
-            None => self.emit_abort()?,
+        match call.try_as_basic_value() {
+            ValueKind::Basic(value) => Ok(value.into_pointer_value()),
+            ValueKind::Instruction(_) => Err("Allocate produced no pointer".to_string()),
         }
-        self.builder.position_at_end(merge_block);
-        let phi = self
-            .builder
-            .build_phi(self.context.ptr_type(AddressSpace::default()), "allocation")
-            .map_err(|error| format!("cannot build phi: {error}"))?;
-        phi.add_incoming(&[(&pointer, ok_block)]);
-        Ok(phi.as_basic_value().into_pointer_value())
     }
 
     /// Loads the platform `DefaultAllocator` value (§5.4).

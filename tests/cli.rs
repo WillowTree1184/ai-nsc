@@ -4362,3 +4362,26 @@ fixed Main: () integer(4)
         "{stderr}"
     );
 }
+
+#[test]
+fn allocation_failure_exceptions_are_removed_in_1173() {
+    let stderr = check_source(
+        "\
+fixed Main: () integer(4)
+{
+    trap
+    {
+        throw DivideByZeroException();
+    }
+    catch error: AllocateFailedException
+    {
+        return 1;
+    }
+    return 0;
+}",
+    );
+    assert!(
+        stderr.contains("unknown name 'AllocateFailedException'"),
+        "{stderr}"
+    );
+}

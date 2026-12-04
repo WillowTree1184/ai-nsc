@@ -535,13 +535,11 @@ pub struct AccessorInfo {
 }
 
 /// Names of the Built-In Library exception classes (§15.2).
-pub(crate) const BUILTIN_EXCEPTION_NAMES: [&str; 6] = [
+pub(crate) const BUILTIN_EXCEPTION_NAMES: [&str; 4] = [
     "Exception",
     "NotImplementedException",
     "DivideByZeroException",
     "OutOfRangeException",
-    "AllocateFailedException",
-    "DeallocateFailedException",
 ];
 
 /// Iterator-based `for` iteration (§5.6).
@@ -2644,13 +2642,11 @@ impl<'a> Sema<'a> {
                 Some(boolean),
             );
         }
-        const NAMES: [&str; 6] = [
+        const NAMES: [&str; 4] = [
             "Exception",
             "NotImplementedException",
             "DivideByZeroException",
             "OutOfRangeException",
-            "AllocateFailedException",
-            "DeallocateFailedException",
         ];
         for name in NAMES {
             let index = self.result.type_defs.len() as TypeDefId;
@@ -2754,122 +2750,77 @@ impl<'a> Sema<'a> {
                     definition.instance_align = pointer_size;
                 }
             }
-            // IAllocator: the heap allocation protocol (§15.2).
+            // IAllocator: the heap allocation protocol (§15.2, Draft 1.173).
+            // Allocation failure is handled inside the allocator by calling
+            // Terminate; no allocation-failure exception exists.
             let allocator = self.push_builtin_interface("IAllocator");
             let pointer = self.result.types.pointer(None);
-            let result_template = self
-                .lookup("Result")
-                .cloned()
-                .and_then(|symbol| match symbol {
-                    Symbol::Type(ty) => match self.result.types.get(ty) {
-                        Type::Named(index) => Some(self.result.type_defs[*index as usize].node),
-                        _ => None,
-                    },
-                    _ => None,
+            let cardinal8 = self.result.types.integer(false, 8);
+            let allocate_method = self.push_builtin_interface_method(
+                allocator,
+                "Allocate",
+                &[("size", cardinal8), ("alignment", cardinal8)],
+                Some(pointer),
+            );
+            let deallocate_method = self.push_builtin_interface_method(
+                allocator,
+                "Deallocate",
+                &[("block", pointer)],
+                None,
+            );
+            if !self.freestanding {
+                // Platform-provided DefaultAllocator (§5.6, §15.2).
+                let default_allocator =
+                    self.push_builtin_class("DefaultAllocatorImpl", None, false);
+                let mut implementations = Vec::new();
+                let _ = allocate_method;
+                let allocate = self.push_builtin_class_method(
+                    default_allocator,
+                    "Allocate",
+                    &[("size", cardinal8), ("alignment", cardinal8)],
+                    Some(pointer),
+                    FunctionBody::BuiltinAllocate,
+                );
+                implementations.push(allocate);
+                let _ = deallocate_method;
+                let deallocate = self.push_builtin_class_method(
+                    default_allocator,
+                    "Deallocate",
+                    &[("block", pointer)],
+                    None,
+                    FunctionBody::BuiltinDeallocate,
+                );
+                implementations.push(deallocate);
+                if let Type::Named(default_index) = self.result.types.get(default_allocator) {
+                    let definition = &mut self.result.type_defs[*default_index as usize];
+                    definition.interfaces.push(allocator);
+                    definition
+                        .interface_dispatch
+                        .push((allocator, implementations));
+                }
+                let spelling = self.spelling(allocator);
+                let mangled = mangle_function(&[], "DefaultAllocator", &[spelling]);
+                let global_index = self.result.globals.len() as u32;
+                self.result.globals.push(GlobalInfo {
+                    accessibility: crate::ast::Accessibility::Public,
+                    scoped: Vec::new(),
+                    verbatim: false,
+                    name: "DefaultAllocator".to_string(),
+                    scope: Vec::new(),
+                    ty: allocator,
+                    init: None,
+                    fixed: true,
+                    linkable: false,
+                    mangled,
+                    node: NodeId::MAX - 700 - global_index,
+                    span: Span::default(),
                 });
-            let named_exception = |me: &mut Self, name: &str| -> Option<TypeId> {
-                match me.lookup(name).cloned() {
-                    Some(Symbol::Type(ty)) => Some(ty),
-                    _ => None,
-                }
-            };
-            let allocate_failed = named_exception(self, "AllocateFailedException");
-            let deallocate_failed = named_exception(self, "DeallocateFailedException");
-            if let Some(template_node) = result_template {
-                let cardinal8 = self.result.types.integer(false, 8);
-                let allocate_result = allocate_failed.and_then(|failure| {
-                    self.instantiate_type(template_node, vec![pointer, failure], Span::default())
-                });
-                let deallocate_result = deallocate_failed.and_then(|failure| {
-                    self.instantiate_type(
-                        template_node,
-                        vec![TypeId::VOID, failure],
-                        Span::default(),
-                    )
-                });
-                let mut allocate_method = None;
-                if let Some(allocate_result) = allocate_result {
-                    allocate_method = Some(self.push_builtin_interface_method(
-                        allocator,
-                        "Allocate",
-                        &[("size", cardinal8), ("alignment", cardinal8)],
-                        Some(allocate_result),
-                    ));
-                }
-                let mut deallocate_method = None;
-                if let Some(deallocate_result) = deallocate_result {
-                    deallocate_method = Some(self.push_builtin_interface_method(
-                        allocator,
-                        "Deallocate",
-                        &[("block", pointer)],
-                        Some(deallocate_result),
-                    ));
-                }
-                // Freestanding targets (UEFI) have no platform allocator: the
-                // developer supplies an `IAllocator` and uses explicit `heap`
-                // allocator expressions (§5.4).
-                if !self.freestanding {
-                    // Platform-provided DefaultAllocator (§5.4, §15.2).
-                    let default_allocator =
-                        self.push_builtin_class("DefaultAllocatorImpl", None, false);
-                    let mut implementations = Vec::new();
-                    if let (Some(allocate_result), Some(method)) =
-                        (allocate_result, allocate_method)
-                    {
-                        let _ = method;
-                        let allocate = self.push_builtin_class_method(
-                            default_allocator,
-                            "Allocate",
-                            &[("size", cardinal8), ("alignment", cardinal8)],
-                            Some(allocate_result),
-                            FunctionBody::BuiltinAllocate,
-                        );
-                        implementations.push(allocate);
-                    }
-                    if let (Some(deallocate_result), Some(method)) =
-                        (deallocate_result, deallocate_method)
-                    {
-                        let _ = method;
-                        let deallocate = self.push_builtin_class_method(
-                            default_allocator,
-                            "Deallocate",
-                            &[("block", pointer)],
-                            Some(deallocate_result),
-                            FunctionBody::BuiltinDeallocate,
-                        );
-                        implementations.push(deallocate);
-                    }
-                    if let Type::Named(default_index) = self.result.types.get(default_allocator) {
-                        let definition = &mut self.result.type_defs[*default_index as usize];
-                        definition.interfaces.push(allocator);
-                        definition
-                            .interface_dispatch
-                            .push((allocator, implementations));
-                    }
-                    let spelling = self.spelling(allocator);
-                    let mangled = mangle_function(&[], "DefaultAllocator", &[spelling]);
-                    let global_index = self.result.globals.len() as u32;
-                    self.result.globals.push(GlobalInfo {
-                        accessibility: crate::ast::Accessibility::Public,
-                        scoped: Vec::new(),
-                        verbatim: false,
-                        name: "DefaultAllocator".to_string(),
-                        scope: Vec::new(),
-                        ty: allocator,
-                        init: None,
-                        fixed: true,
-                        linkable: false,
-                        mangled,
-                        node: NodeId::MAX - 700 - global_index,
-                        span: Span::default(),
-                    });
-                    self.declare(
-                        "DefaultAllocator".to_string(),
-                        Symbol::Global(global_index),
-                        Span::default(),
-                    );
-                    self.result.default_allocator_global = Some(global_index);
-                }
+                self.declare(
+                    "DefaultAllocator".to_string(),
+                    Symbol::Global(global_index),
+                    Span::default(),
+                );
+                self.result.default_allocator_global = Some(global_index);
             }
             // Terminate/Terminate<T>(code) (§15.2): immediate termination
             // without destructors, finally blocks or trap handling.

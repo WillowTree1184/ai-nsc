@@ -333,7 +333,7 @@ impl TokenKind {
             "fixed" => Fixed,
             "accessor" => Accessor,
             "heap" => Heap,
-            "operator" => Operator,
+            "operator" | "operate" => Operator,
             "linkable" => Linkable,
             "array" => Array,
             "function" => Function,

@@ -1698,6 +1698,66 @@ impl<'a> Parser<'a> {
         self.bump();
         let head_start = self.position;
 
+        // Draft 1.173: `operate construct: (...) { ... }` and
+        // `operate destruct: (...) { ... }` replace the old fixed
+        // Construct/Destruct methods. Lower them to ordinary FixedDecl nodes so
+        // the existing constructor/destructor machinery is reused.
+        let current_text = self.peek().text(self.source).to_string();
+        if current_text == "construct" || current_text == "destruct" {
+            self.bump();
+            let name = if current_text == "construct" {
+                "Construct"
+            } else {
+                "Destruct"
+            };
+            self.expect(TokenKind::Colon, "':' after construct/destruct");
+            self.expect(TokenKind::LeftParen, "'(' after construct/destruct");
+            let (parameters, wildcard, calling_convention) = self.parse_parameter_list();
+            self.expect(
+                TokenKind::RightParen,
+                "')' after construct/destruct parameters",
+            );
+            let ty_start = start_token;
+            let ty_span = self.span_between(ty_start, self.position);
+            let function_ty = self.ast.push(
+                ty_span,
+                NodeKind::FunctionType(FunctionType {
+                    parameters: parameters.clone(),
+                    wildcard,
+                    calling_convention,
+                    return_type: None,
+                }),
+            );
+            self.push_shadow_scope();
+            for parameter in &parameters {
+                if let Some(parameter_name) = &parameter.name {
+                    self.declare_shadow_name(parameter_name);
+                }
+            }
+            let init = if self.eat(TokenKind::Equals) {
+                self.parse_expression().map(Initializer::Expression)
+            } else if self.at(TokenKind::LeftBrace) {
+                self.parse_block().map(Initializer::Block)
+            } else if self.at(TokenKind::At) && self.peek_at(1) == TokenKind::LeftBrace {
+                self.parse_verbatim_block().map(Initializer::Block)
+            } else {
+                self.error_here("construct/destruct requires a body");
+                None
+            };
+            self.pop_shadow_scope();
+            let span = self.span_between(start_token, self.position);
+            return Some(self.ast.push(
+                span,
+                NodeKind::Fixed(FixedDecl {
+                    modifiers,
+                    name: name.to_string(),
+                    generics: Vec::new(),
+                    ty: Some(function_ty),
+                    init,
+                }),
+            ));
+        }
+
         let head = if self.at(TokenKind::LeftBracket) {
             self.bump();
             let parameters = if self.at(TokenKind::RightBracket) {

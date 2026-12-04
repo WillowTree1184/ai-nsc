@@ -34,7 +34,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] new pointer type constructor: `&T` / `&`
 - [x] new array type constructor: `[N] T`
 - [x] new reference-this parameter: `&this: Type`
-- [ ] `operate` / `operate construct` / `operate destruct`
+- [x] `operate construct` / `operate destruct` (lowered to constructors/destructors)
+- [ ] `operate` symbolic operators (replacing `operator`)
 - [ ] attributes `[Attribute(...)]`
 - [ ] `[Clobber(...)] assembly` replacing `assembly with clobber(...)`
 - [x] `#if [ ... ]` and `else if`

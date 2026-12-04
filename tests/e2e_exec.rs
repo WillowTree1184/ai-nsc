@@ -6296,3 +6296,32 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 2);
 }
+
+#[test]
+fn draft_1173_operate_construct_and_destruct() {
+    let source = "\
+class Point
+{
+    public Value: integer(4);
+    extension
+    {
+        public operate construct: (&this: Point, value: integer(4))
+        {
+            this.Value = value;
+        }
+        public operate destruct: (&this: Point)
+        {
+            this.Value = 0;
+        }
+    }
+}
+
+fixed Main: () integer(4)
+{
+    heap point: Point = Point(5);
+    local seen: integer(4) = point.Value;
+    dispose point;
+    return seen;
+}";
+    assert_eq!(run_program(source), 5);
+}

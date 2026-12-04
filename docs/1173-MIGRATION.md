@@ -45,8 +45,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 
 ### Phase 2: memory model
 
-- [ ] NOLAA checks manual heap, never inserts dispose for it
-- [ ] NOLAA-Abandoned warning
+- [x] NOLAA checks manual heap, never inserts dispose for it
+- [x] NOLAA-Abandoned warning
 - [ ] attribute modes and `Bind` target/SCC rules
 - [ ] NoDemand/Borrow/Retain linkable parameters and statement NoDemand
 - [ ] `Terminate` semantics (no dtors/finally/trap, exit code)

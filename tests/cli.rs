@@ -4285,3 +4285,41 @@ fixed Main(): integer(4)
         "{stderr}"
     );
 }
+
+#[test]
+fn manual_heap_is_checked_by_nolaa() {
+    let stderr = check_source_ok(
+        "\
+class Token
+{
+}
+
+fixed Main: () integer(4)
+{
+    manual heap token: Token = Token();
+    return 0;
+}",
+    );
+    assert!(
+        stderr.contains("heap allocation 'token' is never disposed"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn abandoned_heap_produces_nolaa_abandoned_warning() {
+    let stderr = check_source_ok(
+        "\
+class Token
+{
+}
+
+fixed Main: () integer(4)
+{
+    heap token: Token = Token();
+    NOLAA.Abandon(token);
+    return 0;
+}",
+    );
+    assert!(stderr.contains("NOLAA-Abandoned"), "{stderr}");
+}

@@ -5893,7 +5893,10 @@ impl<'a> Sema<'a> {
                 .heap_units
                 .iter()
                 .filter(|unit| {
-                    if unit.manual || unit.disposed || unit.abandoned || unit.returned {
+                    // Draft 1.173 §12.1: manual heap units are analyzed too
+                    // (warnings are still emitted); only auto-dispose insertion
+                    // is restricted to non-manual units.
+                    if unit.disposed || unit.abandoned || unit.returned {
                         return false;
                     }
                     // Linkable calls force NOLAA to abandon the unit, which is
@@ -5915,6 +5918,25 @@ impl<'a> Sema<'a> {
                 })
                 .collect();
             for (span, message) in pending {
+                self.warn(span, message);
+            }
+            // Draft 1.173 §12.1: `Abandon` must produce a NOLAA-Abandoned
+            // warning, including for manual heap units.
+            let abandoned: Vec<(Span, String)> = self
+                .heap_units
+                .iter()
+                .filter(|unit| unit.abandoned)
+                .map(|unit| {
+                    (
+                        unit.span,
+                        format!(
+                            "NOLAA-Abandoned: heap allocation '{}' is abandoned",
+                            unit.name
+                        ),
+                    )
+                })
+                .collect();
+            for (span, message) in abandoned {
                 self.warn(span, message);
             }
             if !constant_values.is_empty() {

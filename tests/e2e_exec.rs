@@ -49,13 +49,13 @@ fn run_program(source: &str) -> i32 {
 
 #[test]
 fn returns_a_constant() {
-    assert_eq!(run_program("fixed Main(): integer(4) { return 42; }"), 42);
+    assert_eq!(run_program("fixed Main: () integer(4){ return 42; }"), 42);
 }
 
 #[test]
 fn evaluates_arithmetic_with_precedence() {
     assert_eq!(
-        run_program("fixed Main(): integer(4) { return 1 + 2 * 3; }"),
+        run_program("fixed Main: () integer(4){ return 1 + 2 * 3; }"),
         7
     );
 }
@@ -63,7 +63,7 @@ fn evaluates_arithmetic_with_precedence() {
 #[test]
 fn if_else_and_comparisons() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local x: integer(4) = 5;
     if (x > 10) { return 1; } else if (x == 5) { return 2; } else { return 3; }
@@ -74,7 +74,7 @@ fixed Main(): integer(4)
 #[test]
 fn while_loop_accumulates() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local sum: integer(4) = 0;
     local i: integer(4) = 1;
@@ -91,7 +91,7 @@ fixed Main(): integer(4)
 #[test]
 fn for_range_accumulates() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local sum: integer(4) = 0;
     for i: integer(4) in 1..5
@@ -107,13 +107,13 @@ fixed Main(): integer(4)
 #[test]
 fn recursion_works() {
     let source = "\
-fixed Factorial(n: integer(4)): integer(4)
+fixed Factorial: (n: integer(4)) integer(4)
 {
     if (n <= 1) { return 1; }
     return n * Factorial(n - 1);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Factorial(5);
 }";
@@ -123,7 +123,7 @@ fixed Main(): integer(4)
 #[test]
 fn arrays_and_indexes() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[3]: integer(4) = { 10, 20, 12 };
     local sum: integer(4) = 0;
@@ -139,7 +139,7 @@ fixed Main(): integer(4)
 #[test]
 fn loops_can_break_and_continue() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local sum: integer(4) = 0;
     local i: integer(4) = 0;
@@ -159,7 +159,7 @@ fixed Main(): integer(4)
 #[test]
 fn match_statement_selects_a_case() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local x: integer(4) = 7;
     match x
@@ -175,12 +175,12 @@ fixed Main(): integer(4)
 
 #[test]
 fn empty_main_returns_zero() {
-    assert_eq!(run_program("fixed Main() { return; }"), 0);
+    assert_eq!(run_program("fixed Main: (){ return; }"), 0);
 }
 
 #[test]
 fn emit_ir_prints_a_verified_module() {
-    let path = write_program("fixed Main(): integer(4) { return 7; }");
+    let path = write_program("fixed Main: () integer(4){ return 7; }");
     let output = ai_nsc()
         .args(["emit-ir", path.to_str().expect("utf-8 path")])
         .output()
@@ -210,20 +210,19 @@ structure Vector3
 
     extension
     {
-        public fixed Construct(this: &Vector3, x: integer(4), y: integer(4))
-        {
+        public operate construct: (this: &Vector3, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
 
-        public fixed Sum(this: &Vector3): integer(4)
+        public fixed Sum: (this: &Vector3) integer(4)
         {
             return this.X + this.Y;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local v: Vector3 = Vector3(3, 4);
     local w: Vector3 = Vector3(10, 20);
@@ -241,24 +240,22 @@ class Counter
 
     extension
     {
-        public fixed Construct(this: &Counter, start: integer(4))
-        {
+        public operate construct: (this: &Counter, start: integer(4)){
             this.Count = start;
         }
 
-        public fixed Increment(this: &Counter)
-        {
+        public fixed Increment: (this: &Counter){
             this.Count = this.Count + 1;
         }
 
-        public fixed Value(this: &Counter): integer(4)
+        public fixed Value: (this: &Counter) integer(4)
         {
             return this.Count;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local c: Counter = Counter(10);
     c.Increment();
@@ -277,14 +274,13 @@ structure Pair
 
     extension
     {
-        public fixed Construct(this: &Pair, a: integer(4))
-        {
+        public operate construct: (this: &Pair, a: integer(4)){
             this.A = a;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap p: Pair = Pair(21);
     local value: integer(4) = p.A;
@@ -303,19 +299,18 @@ class Box
 
     extension
     {
-        public fixed Construct(this: &Box, value: integer(4))
-        {
+        public operate construct: (this: &Box, value: integer(4)){
             this.Value = value;
         }
 
-        public fixed Get(this: &Box): integer(4)
+        public fixed Get: (this: &Box) integer(4)
         {
             return this.Value;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap box: Box = Box(42);
     local result: integer(4) = box.Get();
@@ -335,14 +330,14 @@ structure Point
 
     extension
     {
-        public fixed Sum(this: &Point): integer(4)
+        public fixed Sum: (this: &Point) integer(4)
         {
             return this.X + this.Y;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local p: Point = Point();
     return p.Sum();
@@ -357,7 +352,7 @@ class Animal
 {
     extension
     {
-        public virtual fixed Sound(this: &Animal): integer(4)
+        public virtual fixed Sound: (this: &Animal) integer(4)
         {
             return 1;
         }
@@ -368,14 +363,14 @@ class Dog: Animal
 {
     extension
     {
-        public override fixed Sound(this: &Dog): integer(4)
+        public override fixed Sound: (this: &Dog) integer(4)
         {
             return 2;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local dog: Dog = Dog();
     local animal: Animal = dog;
@@ -391,7 +386,7 @@ class A
 {
     extension
     {
-        public virtual fixed Value(this: &A): integer(4)
+        public virtual fixed Value: (this: &A) integer(4)
         {
             return 10;
         }
@@ -402,19 +397,19 @@ class B: A
 {
     extension
     {
-        public override fixed Value(this: &B): integer(4)
+        public override fixed Value: (this: &B) integer(4)
         {
             return 20;
         }
 
-        public fixed Total(this: &B): integer(4)
+        public fixed Total: (this: &B) integer(4)
         {
             return base.Value() + this.Value();
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local b: B = B();
     return b.Total();
@@ -429,7 +424,7 @@ class Base { }
 class Derived: Base { }
 class Other { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local derived: Derived = Derived();
     local value: Base = derived;
@@ -453,7 +448,7 @@ class Final
 
 class Child: Final { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }";
@@ -478,7 +473,7 @@ variant Status
     Done;
 }
 
-fixed Describe(status: Status): integer(4)
+fixed Describe: (status: Status) integer(4)
 {
     match status
     {
@@ -490,7 +485,7 @@ fixed Describe(status: Status): integer(4)
     return 0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local idle: Status = Status.Idle;
     local loading: Status = Status.Loading(42);
@@ -509,7 +504,7 @@ union Pixel
     Channels[4]: integer(1);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local pixel: Pixel = Pixel.Packed(0x01020304);
     local packed: cardinal(4) = pixel.Packed;
@@ -530,7 +525,7 @@ variant State
     Value: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local empty: State = State.Empty;
     local with_value: State = State.Value(7);
@@ -549,8 +544,8 @@ fn interfaces_dispatch_to_the_implementing_class() {
     let source = "\
 interface IShape
 {
-        public fixed Area(this: &IShape): integer(4);
-        public fixed Corners(this: &IShape): integer(4);
+        public fixed Area: (this: &IShape) integer(4);
+        public fixed Corners: (this: &IShape) integer(4);
     }
 
 class Square: IShape
@@ -559,9 +554,9 @@ class Square: IShape
 
     extension
     {
-        public fixed Construct(this: &Square, side: integer(4)) { this.Side = side; }
-        public fixed Area(this: &Square): integer(4) { return this.Side * this.Side; }
-        public fixed Corners(this: &Square): integer(4) { return 4; }
+        public operate construct: (this: &Square, side: integer(4)){ this.Side = side; }
+        public fixed Area: (this: &Square) integer(4){ return this.Side * this.Side; }
+        public fixed Corners: (this: &Square) integer(4){ return 4; }
     }
 }
 
@@ -569,12 +564,12 @@ class Triangle: IShape
 {
     extension
     {
-        public fixed Area(this: &Triangle): integer(4) { return 6; }
-        public fixed Corners(this: &Triangle): integer(4) { return 3; }
+        public fixed Area: (this: &Triangle) integer(4){ return 6; }
+        public fixed Corners: (this: &Triangle) integer(4){ return 3; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local square: Square = Square(5);
     local triangle: Triangle = Triangle();
@@ -590,20 +585,20 @@ fn interface_type_checks_use_rtti() {
     let source = "\
 interface INamed
 {
-        public fixed Id(this: &INamed): integer(4);
+        public fixed Id: (this: &INamed) integer(4);
     }
 
 class Thing: INamed
 {
     extension
     {
-        public fixed Id(this: &Thing): integer(4) { return 7; }
+        public fixed Id: (this: &Thing) integer(4){ return 7; }
     }
 }
 
 class Other { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local thing: Thing = Thing();
     local named: INamed = thing;
@@ -621,18 +616,18 @@ fn missing_interface_member_is_reported() {
     let source = "\
 interface IShape
 {
-        public fixed Area(this: &IShape): integer(4);
+        public fixed Area: (this: &IShape) integer(4);
     }
 
 class Broken: IShape
 {
     extension
     {
-        public fixed Perimeter(this: &Broken): integer(4) { return 0; }
+        public fixed Perimeter: (this: &Broken) integer(4){ return 0; }
     }
 }
 
-fixed Main(): integer(4) { return 0; }";
+fixed Main: () integer(4){ return 0; }";
     let path = write_program(source);
     let output = ai_nsc()
         .args(["check", path.to_str().expect("utf-8 path")])
@@ -653,7 +648,7 @@ structure Point
 
     extension
     {
-        public fixed Construct(this: &Point, x: integer(4)) { this.X = x; }
+        public operate construct: (this: &Point, x: integer(4)){ this.X = x; }
         public accessor Value: integer(4) => X { get; set; }
     }
 }
@@ -664,7 +659,7 @@ class Counter
 
     extension
     {
-        public fixed Construct(this: &Counter, count: integer(4)) { this.Count = count; }
+        public operate construct: (this: &Counter, count: integer(4)){ this.Count = count; }
         public accessor Value: integer(4)
         {
             get(this: Counter) { return this.Count; }
@@ -673,7 +668,7 @@ class Counter
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local point: Point = Point(3);
     point.Value = 5;
@@ -698,12 +693,12 @@ class Thing: IThing
 
     extension
     {
-        public fixed Construct(this: &Thing, value: integer(4)) { this.Stored = value; }
+        public operate construct: (this: &Thing, value: integer(4)){ this.Stored = value; }
         public accessor Value: integer(4) => Stored { get; set; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local thing: Thing = Thing(4);
     local first: IThing = thing;
@@ -724,7 +719,7 @@ structure Broken
     }
 }
 
-fixed Main(): integer(4) { return 0; }";
+fixed Main: () integer(4){ return 0; }";
     let path = write_program(source);
     let output = ai_nsc()
         .args(["check", path.to_str().expect("utf-8 path")])
@@ -746,8 +741,7 @@ structure Vec2
 
     extension
     {
-        public fixed Construct(this: &Vec2, x: integer(4), y: integer(4))
-        {
+        public operate construct: (this: &Vec2, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
@@ -774,7 +768,7 @@ structure Vec2
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local a: Vec2 = Vec2(1, 2);
     local b: Vec2 = Vec2(3, 4);
@@ -800,8 +794,7 @@ structure Grid
 
     extension
     {
-        public fixed Construct(this: &Grid, a: integer(4), b: integer(4), c: integer(4), d: integer(4))
-        {
+        public operate construct: (this: &Grid, a: integer(4), b: integer(4), c: integer(4), d: integer(4)){
             this.Data[0] = a;
             this.Data[1] = b;
             this.Data[2] = c;
@@ -816,7 +809,7 @@ structure Grid
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local grid: Grid = Grid(10, 20, 30, 40);
     grid[1] = grid[1] + 5;
@@ -829,7 +822,7 @@ fixed Main(): integer(4)
 fn conversion_operator_handles_casts() {
     let source = "\
 structure Celsius { public Degrees: integer(4); extension {
-    public fixed Construct(this: &Celsius, degrees: integer(4)) { this.Degrees = degrees; }
+    public operate construct: (this: &Celsius, degrees: integer(4)){ this.Degrees = degrees; }
 } }
 
 structure Fahrenheit
@@ -838,7 +831,7 @@ structure Fahrenheit
 
     extension
     {
-        public fixed Construct(this: &Fahrenheit, degrees: integer(4)) { this.Degrees = degrees; }
+        public operate construct: (this: &Fahrenheit, degrees: integer(4)){ this.Degrees = degrees; }
 
         operator Fahrenheit(value: Celsius): Fahrenheit
         {
@@ -847,7 +840,7 @@ structure Fahrenheit
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local celsius: Celsius = Celsius(100);
     local fahrenheit: Fahrenheit = (celsius as Fahrenheit);
@@ -859,7 +852,7 @@ fixed Main(): integer(4)
 #[test]
 fn throw_is_caught_by_matching_trap() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local code: integer(4) = 42;
@@ -884,7 +877,7 @@ class AppError
 {
     extension
     {
-        public virtual fixed Code(this: &AppError): integer(4) { return 1; }
+        public virtual fixed Code: (this: &AppError) integer(4){ return 1; }
     }
 }
 
@@ -892,11 +885,11 @@ class NotFound: AppError
 {
     extension
     {
-        public override fixed Code(this: &NotFound): integer(4) { return 7; }
+        public override fixed Code: (this: &NotFound) integer(4){ return 7; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     trap
@@ -924,7 +917,7 @@ fixed Main(): integer(4)
 #[test]
 fn finally_runs_on_normal_and_handled_paths() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local log: integer(4) = 0;
     trap
@@ -959,7 +952,7 @@ fixed Main(): integer(4)
 #[test]
 fn unmatched_exception_propagates_to_outer_trap() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local code: integer(4) = 7;
@@ -986,7 +979,7 @@ fixed Main(): integer(4)
 #[test]
 fn throw_outside_trap_is_reported() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     throw 1;
     return 0;
@@ -1005,7 +998,7 @@ fixed Main(): integer(4)
 #[test]
 fn division_by_zero_raises_builtin_exception() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local zero: integer(4) = 0;
@@ -1026,7 +1019,7 @@ fixed Main(): integer(4)
 #[test]
 fn out_of_range_index_raises_catchable_exception() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local values[3]: integer(4);
@@ -1050,7 +1043,7 @@ fixed Main(): integer(4)
 #[test]
 fn builtin_exceptions_match_their_base_class() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local zero: integer(4) = 0;
@@ -1073,7 +1066,7 @@ fn compile_time_if_selects_a_branch() {
 fixed UseExtra: boolean = true;
 fixed Mode: integer(4) = 2;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
 
@@ -1108,7 +1101,7 @@ fixed Main(): integer(4)
 #[test]
 fn untaken_compile_time_branch_is_not_checked() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 1;
     #if false
@@ -1137,14 +1130,14 @@ structure Box<T>
 
     extension
     {
-        public fixed Get(this: &Box<T>): T
+        public fixed Get: (this: &Box<T>) T
         {
             return this.Value;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: Box<integer(4)>;
     box.Value = 42;
@@ -1159,12 +1152,12 @@ fixed Main(): integer(4)
 #[test]
 fn generic_function_instantiations_coexist() {
     let source = "\
-fixed Echo<T>(value: T): T
+fixed Echo<T>: (value: T) T
 {
     return value;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local a: integer(4) = Echo<integer(4)>(7);
     local b: cardinal(8) = Echo<cardinal(8)>(5);
@@ -1182,14 +1175,13 @@ class Box<T>
 
     extension
     {
-        public fixed Construct(this: &Box<T>, value: T)
-        {
+        public operate construct: (this: &Box<T>, value: T){
             this.Value = value;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: Box<integer(4)> = Box<integer(4)>(33);
     local other: Box<cardinal(8)> = Box<cardinal(8)>(9);
@@ -1208,18 +1200,17 @@ structure Box<T>
 
 extension for Box<T>
 {
-    public fixed Get(this: &Box<T>): T
+    public fixed Get: (this: &Box<T>) T
     {
         return this.Value;
     }
 
-    public fixed Set(this: &Box<T>, value: T)
-    {
+    public fixed Set: (this: &Box<T>, value: T){
         this.Value = value;
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: Box<integer(4)>;
     box.Set(11);
@@ -1233,7 +1224,7 @@ fn generic_interface_dispatches_to_the_implementation() {
     let source = "\
 interface IComparable<T>
 {
-        public fixed Compare(this: &IComparable<T>, other: T): integer(4);
+        public fixed Compare: (this: &IComparable<T>, other: T) integer(4);
     }
 
 class IntBox : IComparable<integer(4)>
@@ -1242,24 +1233,23 @@ class IntBox : IComparable<integer(4)>
 
     extension
     {
-        public fixed Construct(this: &IntBox, value: integer(4))
-        {
+        public operate construct: (this: &IntBox, value: integer(4)){
             this.Value = value;
         }
 
-        public fixed Compare(this: &IntBox, other: integer(4)): integer(4)
+        public fixed Compare: (this: &IntBox, other: integer(4)) integer(4)
         {
             return this.Value - other;
         }
     }
 }
 
-fixed Describe(value: IComparable<integer(4)>): integer(4)
+fixed Describe: (value: IComparable<integer(4)>) integer(4)
 {
     return value.Compare(5);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: IntBox = IntBox(9);
     return Describe(box);
@@ -1277,7 +1267,7 @@ variant Maybe<T>
 
     extension
     {
-        public fixed UnwrapOr(this: &Maybe<T>, fallback: T): T
+        public fixed UnwrapOr: (this: &Maybe<T>, fallback: T) T
         {
             match this
             {
@@ -1289,7 +1279,7 @@ variant Maybe<T>
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: Maybe<integer(4)> = Maybe<integer(4)>.Some(12);
     return value.UnwrapOr(3);
@@ -1306,7 +1296,7 @@ class Holder<T>
 
     extension
     {
-        public virtual fixed Describe(this: &Holder<T>): integer(4)
+        public virtual fixed Describe: (this: &Holder<T>) integer(4)
         {
             return 1;
         }
@@ -1317,14 +1307,14 @@ class IntHolder : Holder<integer(4)>
 {
     extension
     {
-        public override fixed Describe(this: &IntHolder): integer(4)
+        public override fixed Describe: (this: &IntHolder) integer(4)
         {
             return 2;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local derived: IntHolder = IntHolder();
     local base_value: Holder<integer(4)> = derived;
@@ -1347,7 +1337,7 @@ structure Nested<T>
     public Inner: Pair<T; integer(4)>;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local pair: Nested<integer(4)>;
     pair.Inner.First = 5;
@@ -1370,7 +1360,7 @@ structure Box<T: structure>
     public Value: T;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: Box<Point>;
     box.Value.X = 8;
@@ -1384,14 +1374,14 @@ fn generic_constraint_named_type_accepts_implementations() {
     let source = "\
 interface IValue
 {
-        public fixed Get(this: &IValue): integer(4);
+        public fixed Get: (this: &IValue) integer(4);
     }
 
 class Thing : IValue
 {
     extension
     {
-        public fixed Get(this: &Thing): integer(4) { return 5; }
+        public fixed Get: (this: &Thing) integer(4){ return 5; }
     }
 }
 
@@ -1400,7 +1390,7 @@ structure Wrapper<T: IValue>
     public Value: T;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local thing: Thing = Thing();
     local wrapper: Wrapper<Thing>;
@@ -1419,12 +1409,12 @@ fn enumeration_values_and_casts_round_trip() {
     let source = "\
 enumeration Status: cardinal(2) { Idle; Running; Done = 7; }
 
-fixed ReturnShort(): cardinal(2)
+fixed ReturnShort: () cardinal(2)
 {
     return Status.Running;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local state: Status = Status.Done;
     local raw: cardinal(2) = state;
@@ -1440,7 +1430,7 @@ fixed Main(): integer(4)
 #[test]
 fn match_break_and_continue_target_the_match() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     for i: integer(4) in 1..4
@@ -1462,7 +1452,7 @@ fixed Main(): integer(4)
 #[test]
 fn named_match_label_continues_to_the_next_case() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     match 1 : Pick
@@ -1486,8 +1476,7 @@ structure Vec2
 
     extension
     {
-        public fixed Construct(this: &Vec2, x: integer(4), y: integer(4))
-        {
+        public operate construct: (this: &Vec2, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
@@ -1497,7 +1486,7 @@ structure Vec2
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local target: Vec2 = Vec2(2, 9);
     local result: integer(4) = 0;
@@ -1523,8 +1512,7 @@ structure Vec2
 
     extension
     {
-        public fixed Construct(this: &Vec2, x: integer(4), y: integer(4))
-        {
+        public operate construct: (this: &Vec2, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
@@ -1534,7 +1522,7 @@ structure Vec2
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local target: Vec2 = Vec2(2, 9);
     local result: integer(4) = 0;
@@ -1552,7 +1540,7 @@ fixed Main(): integer(4)
 #[test]
 fn unmatched_inner_catch_propagates_to_the_outer_trap() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     trap
@@ -1583,7 +1571,7 @@ fixed Main(): integer(4)
 #[test]
 fn array_pointer_casts_reference_the_same_storage() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[3]: integer(4) = { 1, 2, 3 };
     local p: &integer(4) = (values as &integer(4));
@@ -1597,7 +1585,7 @@ fixed Main(): integer(4)
 #[test]
 fn float_to_integer_cast_wraps_out_of_range_values() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local wide: float(8) = (300 as float(8));
     return ((wide as integer(1)) as integer(4));
@@ -1609,7 +1597,7 @@ fixed Main(): integer(4)
 #[test]
 fn byte_escapes_are_raw_bytes() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local bytes: [2] cardinal(1) = \"\\xFF\\x41\";
     return (bytes[0] as integer(4)) + (bytes[1] as integer(4));
@@ -1621,7 +1609,7 @@ fixed Main(): integer(4)
 #[test]
 fn pointer_arithmetic_uses_the_pointee_size() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[4]: integer(4) = { 10, 20, 30, 40 };
     local first: &integer(4) = (values as &integer(4));
@@ -1647,8 +1635,7 @@ class Base
 
     extension
     {
-        public fixed Construct(this: &Base, x: integer(4))
-        {
+        public operate construct: (this: &Base, x: integer(4)){
             this.X = x;
         }
     }
@@ -1660,15 +1647,14 @@ class Derived : Base
 
     extension
     {
-        public fixed Construct(this: &Derived, y: integer(4))
-        {
+        public operate construct: (this: &Derived, y: integer(4)){
             base.Construct(y * 2);
             this.Y = y;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local d: Derived = Derived(5);
     return d.X + d.Y;
@@ -1682,7 +1668,7 @@ fn owner_accesses_shadowed_outer_scopes() {
     let source = "\
 local a: integer(4) = 1;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local a: integer(4) = 2;
     local b: integer(4) = a;
@@ -1703,7 +1689,7 @@ fn owner_is_a_valid_assignment_target() {
     let source = "\
 local total: integer(4) = 1;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local total: integer(4) = 2;
     owner.total = total + 5;
@@ -1724,7 +1710,7 @@ module Settings
 
 module Maths
 {
-    fixed Double(value: integer(4)): integer(4)
+    fixed Double: (value: integer(4)) integer(4)
     {
         return value * 2;
     }
@@ -1736,7 +1722,7 @@ module Maths
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     use Settings, Maths;
 
@@ -1774,7 +1760,7 @@ module Container
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     use Container;
     local holder: Holder;
@@ -1787,7 +1773,7 @@ fixed Main(): integer(4)
 #[test]
 fn match_and_if_branches_satisfy_the_return_judgement() {
     let source = "\
-fixed Pick(value: integer(4)): integer(4)
+fixed Pick: (value: integer(4)) integer(4)
 {
     match value
     {
@@ -1796,12 +1782,12 @@ fixed Pick(value: integer(4)): integer(4)
     }
 }
 
-fixed Choose(flag: boolean): integer(4)
+fixed Choose: (flag: boolean) integer(4)
 {
     if (flag) { return 1; } else { return 2; }
 }
 
-fixed Main(): integer(4) { return Pick(1) + Choose(false); }";
+fixed Main: () integer(4){ return Pick(1) + Choose(false); }";
     assert_eq!(run_program(source), 12);
 }
 
@@ -1816,14 +1802,13 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token)
-        {
+        public operate destruct: (this: &Token){
             destroyed = 1;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap made: Token = Token();
     made.Value = 5;
@@ -1837,7 +1822,7 @@ fixed Main(): integer(4)
 #[test]
 fn uninitialized_is_a_valid_storage_initial_value() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local buffer: integer(4) = uninitialized;
     buffer = 7;
@@ -1849,7 +1834,7 @@ fixed Main(): integer(4)
 #[test]
 fn nested_fixed_arrays_flatten_to_combined_dimensions() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local matrix: [2] [3] integer(4);
     local flat: [2, 3] integer(4);
@@ -1873,7 +1858,7 @@ variant Status
     Done;
 }
 
-fixed Describe(state: Status): integer(4)
+fixed Describe: (state: Status) integer(4)
 {
     match state
     {
@@ -1883,7 +1868,7 @@ fixed Describe(state: Status): integer(4)
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local idle: Status = Idle;
     local done: Status = Done;
@@ -1901,7 +1886,7 @@ variant Maybe
     Some: integer(4);
 }
 
-fixed UnwrapOr(value: Maybe, fallback: integer(4)): integer(4)
+fixed UnwrapOr: (value: Maybe, fallback: integer(4)) integer(4)
 {
     match value
     {
@@ -1910,7 +1895,7 @@ fixed UnwrapOr(value: Maybe, fallback: integer(4)): integer(4)
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local present: Maybe = Some(9);
     local empty: Maybe = Nothing;
@@ -1924,7 +1909,7 @@ fn uninitialized_is_allowed_as_a_global_initial_value() {
     let source = "\
 local buffer: integer(4) = uninitialized;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     buffer = 4;
     return buffer;
@@ -1935,7 +1920,7 @@ fixed Main(): integer(4)
 #[test]
 fn pointer_compound_assignment_scales_by_the_pointee_size() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[4]: integer(4) = { 10, 20, 30, 40 };
     local p: &integer(4) = (values as &integer(4));
@@ -1954,7 +1939,7 @@ structure Item
     public Value: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap item = Item();
     item.Value = 7;
@@ -1975,7 +1960,7 @@ structure Vector3
     public Z: float(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local size: cardinal(8) = #(Type.SizeOf<Vector3>());
     local int_size: cardinal(8) = #(Type.SizeOf<integer(4)>());
@@ -1994,7 +1979,7 @@ structure Vector3
     public Z: float(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local size: cardinal(8) = #(Type.SizeOf<Vector3>());
     local sum: integer(4) = #(1 + 2 * 3);
@@ -2006,7 +1991,7 @@ fixed Main(): integer(4)
 #[test]
 fn fixed_array_shapes_convert_explicitly() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local words[2]: cardinal(4) = { 7, 0 };
     local bytes: [4] cardinal(2) = (words as [4] cardinal(2));
@@ -2018,7 +2003,7 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_block_locals_are_constants() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #{
         local size: integer(4) = 3;
@@ -2040,7 +2025,7 @@ variant Maybe
     Some: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local a: Maybe = Some(5);
     local b: Maybe = Some(5);
@@ -2059,12 +2044,11 @@ fixed Main(): integer(4)
 #[test]
 fn by_reference_parameters_write_back_to_the_caller() {
     let source = "\
-fixed Scale(value: &integer(4), factor: integer(4))
-{
+fixed Scale: (value: &integer(4), factor: integer(4)){
     value = value * factor;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local number: integer(4) = 6;
     Scale(number, 7);
@@ -2082,15 +2066,14 @@ structure Counter
 
     extension
     {
-        public fixed Bump(this: &Counter, amount: &integer(4))
-        {
+        public fixed Bump: (this: &Counter, amount: &integer(4)){
             this.Value += amount;
             amount += 1;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local counter: Counter;
     counter.Value = 0;
@@ -2105,7 +2088,7 @@ fixed Main(): integer(4)
 #[test]
 fn for_by_reference_bindings_write_the_elements() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[3]: integer(4) = { 1, 2, 3 };
     for &value: integer(4) in values
@@ -2123,7 +2106,7 @@ fn compile_time_expressions_accept_non_integer_constants() {
 fixed Flag: boolean = true;
 fixed Pi: float(8) = 3.5;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local mark: boolean = #(Flag);
     local ratio: float(8) = #(Pi * 2.0);
@@ -2137,13 +2120,13 @@ fixed Main(): integer(4)
 #[test]
 fn array_parameter_sugar_expands_to_pointer_and_length() {
     let source = "\
-fixed FirstByte(message[length: cardinal(4)]: cardinal(1)): integer(4)
+fixed FirstByte: (message[length: cardinal(4)]: cardinal(1)) integer(4)
 {
     if (length < 1) { return 0; }
     return (message[0] as integer(4));
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local text[3]: cardinal(1) = { 97, 98, 99 };
     return FirstByte((text as &cardinal(1)), 3);
@@ -2154,7 +2137,7 @@ fixed Main(): integer(4)
 #[test]
 fn compiler_api_diagnostics_run_at_compile_time() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #{
         Compiler.Assert(true);
@@ -2174,7 +2157,7 @@ class Counter
 {
     extension
     {
-        public static fixed Bump(amount: integer(4)): integer(4)
+        public static fixed Bump: (amount: integer(4)) integer(4)
         {
             Total += amount;
             return Total;
@@ -2182,7 +2165,7 @@ class Counter
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     Counter.Bump(1);
     Counter.Bump(2);
@@ -2196,7 +2179,7 @@ fn global_locals_are_read_and_written() {
     let source = "\
 local Limit: integer(4) = 7;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     Limit = Limit + 1;
     return Limit;
@@ -2209,7 +2192,7 @@ fn global_fixed_constants_are_values() {
     let source = "\
 fixed Max: integer(4) = 9;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Max;
 }";
@@ -2227,14 +2210,13 @@ static class Counter
 {
     extension
     {
-        public static fixed Add(amount: integer(4))
-        {
+        public static fixed Add: (amount: integer(4)){
             Total += amount;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     Counter.Add(3);
     return Count;
@@ -2245,7 +2227,7 @@ fixed Main(): integer(4)
 #[test]
 fn optional_coalescing_takes_value_or_alternative() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local present: Optional<integer(4)> = Optional<integer(4)>.Value(42);
     local empty: Optional<integer(4)> = Optional<integer(4)>.Null;
@@ -2259,7 +2241,7 @@ fixed Main(): integer(4)
 #[test]
 fn result_coalescing_supports_throw_and_return() {
     let throw_source = "\
-fixed Unwrap(result: Result<integer(4); integer(4)>): integer(4)
+fixed Unwrap: (result: Result<integer(4); integer(4)>) integer(4)
 {
     trap
     {
@@ -2271,7 +2253,7 @@ fixed Unwrap(result: Result<integer(4); integer(4)>): integer(4)
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local ok: Result<integer(4); integer(4)> = Result<integer(4); integer(4)>.Value(4);
     local bad: Result<integer(4); integer(4)> = Result<integer(4); integer(4)>.Alternative(7);
@@ -2280,13 +2262,13 @@ fixed Main(): integer(4)
     assert_eq!(run_program(throw_source), 111);
 
     let return_source = "\
-fixed Scale(result: Result<integer(4); Exception>): Result<integer(4); Exception>
+fixed Scale: (result: Result<integer(4); Exception>) Result<integer(4); Exception>
 {
     local value: integer(4) = result ?? return;
     return Result<integer(4); Exception>.Value(value * 10);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local ok: Result<integer(4); Exception> = Result<integer(4); Exception>.Value(5);
     local bad: Result<integer(4); Exception> = Result<integer(4); Exception>.Alternative(Exception());
@@ -2318,7 +2300,7 @@ structure Gauge
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local filled: Gauge;
     filled.Count = 6;
@@ -2338,13 +2320,13 @@ class Animal
 {
     extension
     {
-        public virtual fixed Sound(this: &Animal): integer(4) { return 1; }
+        public virtual fixed Sound: (this: &Animal) integer(4){ return 1; }
     }
 }
 
 class Dog: Animal { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local dog: Dog = Dog();
     local value: Object = dog;
@@ -2376,17 +2358,17 @@ fixed Main(): integer(4)
 #[test]
 fn function_values_and_literals_are_callable() {
     let source = "\
-fixed Double(value: integer(4)): integer(4)
+fixed Double: (value: integer(4)) integer(4)
 {
     return value * 2;
 }
 
-fixed Apply(f: function(integer(4)) integer(4), value: integer(4)): integer(4)
+fixed Apply: (f: function(integer(4)) integer(4), value: integer(4)) integer(4)
 {
     return f(value);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local named: function(integer(4)) integer(4) = Double;
     local block: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return value * 2; };
@@ -2403,18 +2385,18 @@ fn statically_impossible_is_checks_and_interface_patterns() {
     let source = "\
 interface INamed
 {
-        public fixed Name(this: &INamed): integer(4);
+        public fixed Name: (this: &INamed) integer(4);
     }
 
 class Thing : INamed
 {
     extension
     {
-        public fixed Name(this: &Thing): integer(4) { return 7; }
+        public fixed Name: (this: &Thing) integer(4){ return 7; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 3;
     local never: boolean = value is Thing;
@@ -2435,13 +2417,13 @@ fixed Main(): integer(4)
 #[test]
 fn signed_division_overflow_wraps() {
     let source = "\
-fixed Check(left: integer(4), right: integer(4)): integer(4)
+fixed Check: (left: integer(4), right: integer(4)) integer(4)
 {
     if (left == right) { return 5; }
     return 6;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local minimum: integer(4) = -2147483647 - 1;
     local wrapped: integer(4) = minimum / -1;
@@ -2455,13 +2437,13 @@ fn compound_assignment_reads_after_the_rhs() {
     let source = "\
 local cell: integer(4) = 10;
 
-fixed Bump(value: integer(4)): integer(4)
+fixed Bump: (value: integer(4)) integer(4)
 {
     cell = value * 2;
     return 1;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     cell += Bump(cell);
     return cell;
@@ -2479,26 +2461,24 @@ structure Point
 
     extension
     {
-        public fixed Construct(this: &Point, x: integer(4), y: integer(4) = 0)
-        {
+        public operate construct: (this: &Point, x: integer(4), y: integer(4) = 0){
             this.X = x;
             this.Y = y;
         }
 
-        public fixed Move(this: &Point, dx: integer(4), dy: integer(4) = 1)
-        {
+        public fixed Move: (this: &Point, dx: integer(4), dy: integer(4) = 1){
             this.X += dx;
             this.Y += dy;
         }
     }
 }
 
-fixed Greet(name: integer(4), count: integer(4) = 2, bonus: integer(4) = 3): integer(4)
+fixed Greet: (name: integer(4), count: integer(4) = 2, bonus: integer(4) = 3) integer(4)
 {
     return name * 10 + count + bonus;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local point: Point = Point(y: 5, x: 4);
     point.Move(dx: 1);
@@ -2523,8 +2503,7 @@ structure Fahrenheit
 
     extension
     {
-        public fixed Construct(this: &Fahrenheit, degrees: integer(4))
-        {
+        public operate construct: (this: &Fahrenheit, degrees: integer(4)){
             this.Degrees = degrees;
         }
 
@@ -2536,12 +2515,12 @@ structure Fahrenheit
     }
 }
 
-fixed Report(entry: Fahrenheit): integer(4)
+fixed Report: (entry: Fahrenheit) integer(4)
 {
     return entry.Degrees;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local celsius: Celsius;
     celsius.Degrees = 10;
@@ -2554,13 +2533,13 @@ fixed Main(): integer(4)
 #[test]
 fn closures_capture_enclosing_variables_by_value() {
     let source = "\
-fixed MakeCounter(start: integer(4)): () integer(4)
+fixed MakeCounter: (start: integer(4)) () integer(4)
 {
     local counter: integer(4) = start;
     return () integer(4) => { counter += 1; return counter; };
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local limit: integer(4) = 3;
     local adder: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return value + limit; };
@@ -2578,7 +2557,7 @@ fixed Main(): integer(4)
 #[test]
 fn builtin_exceptions_expose_inner_exception() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local score: integer(4) = 0;
     local inner: Exception = Exception(Optional<Exception>.Null);
@@ -2621,12 +2600,11 @@ class Cell
     public Value: integer(4);
 }
 
-fixed Bump(&location: integer(4))
-{
+fixed Bump: (&location: integer(4)){
     location = location + 1;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local counter: integer(4) = 10;
     local address: &integer(4) = &counter;
@@ -2649,28 +2627,28 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_constant_parameters_monomorphize() {
     let source = "\
-fixed Apply(#value: integer(4)): integer(4)
+fixed Apply: (#value: integer(4)) integer(4)
 {
     #{
         return value + 1;
     }
 }
 
-fixed Make(#count: integer(4)): integer(4)
+fixed Make: (#count: integer(4)) integer(4)
 {
     local buffer: [count] integer(4);
     buffer[count - 1] = count;
     return buffer[count - 1];
 }
 
-fixed Scaled(#factor: integer(4), #plain: integer(4)): integer(4)
+fixed Scaled: (#factor: integer(4), #plain: integer(4)) integer(4)
 {
     #{
         return factor * plain;
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Apply(1) + Apply(5) + Make(6) + Scaled(2, 4);
 }";
@@ -2687,7 +2665,7 @@ structure Bag
 
     extension
     {
-        public fixed Add(this: &Bag, #amount: integer(4)): integer(4)
+        public fixed Add: (this: &Bag, #amount: integer(4)) integer(4)
         {
             this.Total += amount;
             return this.Total;
@@ -2695,7 +2673,7 @@ structure Bag
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local bag: Bag;
     bag.Total = 0;
@@ -2725,7 +2703,7 @@ structure Multiplier
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: Multiplier;
     value.Factor = 3;
@@ -2793,14 +2771,14 @@ class CounterIterator : IIterator<integer(4)>
 
     extension
     {
-        public fixed Next(this: &CounterIterator): Optional<integer(4)>
+        public fixed Next: (this: &CounterIterator) Optional<integer(4)>
         {
             if (this.Current >= 3) { return Optional<integer(4)>.Null; }
             this.Current += 1;
             return Optional<integer(4)>.Value(this.Current);
         }
 
-        public fixed Reset(this: &CounterIterator) { this.Current = 0; }
+        public fixed Reset: (this: &CounterIterator){ this.Current = 0; }
     }
 }
 
@@ -2810,8 +2788,7 @@ class Counter : IIterable<integer(4)>
 
     extension
     {
-        public fixed Construct(this: &Counter, iterator: IIterator<integer(4)>)
-        {
+        public operate construct: (this: &Counter, iterator: IIterator<integer(4)>){
             this.IteratorValue = iterator;
         }
 
@@ -2819,7 +2796,7 @@ class Counter : IIterable<integer(4)>
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local object: CounterIterator = CounterIterator();
     local counter: Counter = Counter(object);
@@ -2856,14 +2833,14 @@ class CounterIterator : IIterator<integer(4)>
 
     extension
     {
-        public fixed Next(this: &CounterIterator): Optional<integer(4)>
+        public fixed Next: (this: &CounterIterator) Optional<integer(4)>
         {
             if (this.Current >= 5) { return Optional<integer(4)>.Null; }
             this.Current += 1;
             return Optional<integer(4)>.Value(this.Current);
         }
 
-        public fixed Reset(this: &CounterIterator) { this.Current = 0; }
+        public fixed Reset: (this: &CounterIterator){ this.Current = 0; }
     }
 }
 
@@ -2873,8 +2850,7 @@ class Counter : IIterable<integer(4)>
 
     extension
     {
-        public fixed Construct(this: &Counter, iterator: IIterator<integer(4)>)
-        {
+        public operate construct: (this: &Counter, iterator: IIterator<integer(4)>){
             this.IteratorValue = iterator;
         }
 
@@ -2882,7 +2858,7 @@ class Counter : IIterable<integer(4)>
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local object: CounterIterator = CounterIterator();
     local counter: Counter = Counter(object);
@@ -2909,7 +2885,7 @@ structure Node
     public Value: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap node: Node = Node();
     node.Value = 7;
@@ -2933,7 +2909,7 @@ class Animal
 
     extension
     {
-        public fixed Construct(this: &Animal, name: integer(4)) { this.Name = name; }
+        public operate construct: (this: &Animal, name: integer(4)){ this.Name = name; }
     }
 }
 
@@ -2941,16 +2917,15 @@ class Cat: Animal
 {
     extension
     {
-        public fixed Construct(this: &Cat, name: integer(4))
-        {
+        public operate construct: (this: &Cat, name: integer(4)){
             base.Construct(name);
         }
 
-        public fixed Read(this: &Cat): integer(4) { return this.Name; }
+        public fixed Read: (this: &Cat) integer(4){ return this.Name; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local cat: Cat = Cat(6);
     return cat.Read();
@@ -2991,7 +2966,7 @@ structure Node
     public Value: integer(4);
 }
 
-fixed UseAllocation(): integer(4)
+fixed UseAllocation: () integer(4)
 {
     local score: integer(4) = 0;
     {
@@ -3002,7 +2977,7 @@ fixed UseAllocation(): integer(4)
     return score + StatsDeallocations;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return UseAllocation();
 }";
@@ -3018,12 +2993,12 @@ class Locked
 
     extension
     {
-        public fixed Construct(this: &Locked, value: integer(4)) { this.Value = value; }
-        public fixed Read(this: &Locked): integer(4) { return this.Value; }
+        public operate construct: (this: &Locked, value: integer(4)){ this.Value = value; }
+        public fixed Read: (this: &Locked) integer(4){ return this.Value; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local locked: Locked = Locked(6);
     return locked.Read();
@@ -3034,7 +3009,7 @@ fixed Main(): integer(4)
 #[test]
 fn variable_length_arrays_allocate_and_iterate() {
     let source = "\
-fixed Fill(count: integer(4)): integer(4)
+fixed Fill: (count: integer(4)) integer(4)
 {
     local values: [count] integer(4);
     local next: integer(4) = 1;
@@ -3051,7 +3026,7 @@ fixed Fill(count: integer(4)): integer(4)
     return total;
 }
 
-fixed Probe(count: integer(4)): integer(4)
+fixed Probe: (count: integer(4)) integer(4)
 {
     local values: [count] integer(4);
     trap
@@ -3065,7 +3040,7 @@ fixed Probe(count: integer(4)): integer(4)
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Fill(4) + Probe(3);
 }";
@@ -3076,12 +3051,12 @@ fixed Main(): integer(4)
 #[test]
 fn calling_conventions_work_on_functions_and_literals() {
     let source = "\
-fixed Add(left: integer(4), right: integer(4); CallingConvention.CDeclaration): integer(4)
+fixed Add: (left: integer(4), right: integer(4); CallingConvention.CDeclaration) integer(4)
 {
     return left + right;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local callback: function(integer(4), integer(4); CallingConvention.CDeclaration) integer(4) = Add;
     local literal: function(integer(4); CallingConvention.CDeclaration) integer(4) = (value: integer(4); CallingConvention.CDeclaration) integer(4) => { return value * 2; };
@@ -3099,8 +3074,8 @@ class Counter
 
     extension
     {
-        public fixed Bump(this: Counter) { this.Value += 1; }
-        public fixed Read(this: Counter): integer(4) { return this.Value; }
+        public fixed Bump: (this: Counter){ this.Value += 1; }
+        public fixed Read: (this: Counter) integer(4){ return this.Value; }
     }
 }
 
@@ -3112,13 +3087,13 @@ structure Vec2
 
 extension for Vec2
 {
-    public static fixed Sum(left: Vec2, right: Vec2): integer(4)
+    public static fixed Sum: (left: Vec2, right: Vec2) integer(4)
     {
         return left.X + right.X + left.Y + right.Y;
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local counter: Counter = Counter();
     counter.Bump();
@@ -3150,7 +3125,7 @@ aligned(0) structure Packed
     public B: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local natural: cardinal(8) = #(Type.SizeOf<Natural>());
     local packed: cardinal(8) = #(Type.SizeOf<Packed>());
@@ -3169,7 +3144,7 @@ union Word
     aligned(2) B: cardinal(1);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local word: Word;
     word.A = 0x01020304;
@@ -3193,8 +3168,8 @@ class Animal
 
     extension
     {
-        public fixed Construct(this: Animal, value: integer(4)) { this.Visible = value; }
-        public fixed Read(this: Animal): integer(4) { return this.Visible; }
+        public operate construct: (this: Animal, value: integer(4)){ this.Visible = value; }
+        public fixed Read: (this: Animal) integer(4){ return this.Visible; }
     }
 }
 
@@ -3202,8 +3177,8 @@ class Cat: Animal
 {
     extension
     {
-        public fixed Construct(this: Cat, value: integer(4)) { base.Construct(value); }
-        public fixed ReadAgain(this: Cat): integer(4) { return this.Visible; }
+        public operate construct: (this: Cat, value: integer(4)){ base.Construct(value); }
+        public fixed ReadAgain: (this: Cat) integer(4){ return this.Visible; }
     }
 }
 
@@ -3213,13 +3188,13 @@ structure Meter
 
     extension
     {
-        public fixed Construct(this: &Meter, value: integer(4)) { this.Value = value; }
-        public fixed Read(this: &Meter): integer(4) { return this.Value; }
+        public operate construct: (this: &Meter, value: integer(4)){ this.Value = value; }
+        public fixed Read: (this: &Meter) integer(4){ return this.Value; }
         operator +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local cat: Cat = Cat(4);
     local left: Meter = Meter(2);
@@ -3238,8 +3213,8 @@ class Animal
 {
     extension
     {
-        protected scoped(Speak) fixed Hidden(this: Animal): integer(4) { return 3; }
-        public virtual fixed Speak(this: Animal): integer(4) { return this.Hidden(); }
+        protected scoped(Speak) fixed Hidden: (this: Animal) integer(4){ return 3; }
+        public virtual fixed Speak: (this: Animal) integer(4){ return this.Hidden(); }
     }
 }
 
@@ -3247,11 +3222,11 @@ class Cat: Animal
 {
     extension
     {
-        public override fixed Speak(this: Cat): integer(4) { return this.Hidden() + 10; }
+        public override fixed Speak: (this: Cat) integer(4){ return this.Hidden() + 10; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local cat: Cat = Cat();
     return cat.Speak();
@@ -3262,18 +3237,18 @@ fixed Main(): integer(4)
 #[test]
 fn nested_functions_and_function_pointers() {
     let source = "\
-fixed MakeAdder(offset: integer(4)): function(integer(4)) integer(4)
+fixed MakeAdder: (offset: integer(4)) function(integer(4)) integer(4)
 {
-    fixed Add(value: integer(4)): integer(4)
+    fixed Add: (value: integer(4)) integer(4)
     {
         return value + offset;
     }
     return Add;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
-    fixed Local(value: integer(4)): integer(4)
+    fixed Local: (value: integer(4)) integer(4)
     {
         return value + 1;
     }
@@ -3288,7 +3263,7 @@ fixed Main(): integer(4)
 #[test]
 fn special_float_match_patterns() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local bad: float(8) = float(8).NotANumber;
     local big: float(8) = float(8).Infinite;
@@ -3316,7 +3291,7 @@ fixed Main(): integer(4)
 #[test]
 fn range_array_literals_infer_element_types() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local total: integer(4) = 0;
     for i: integer(4) in {[0..!5]}
@@ -3349,7 +3324,7 @@ else
     fixed Bonus: integer(4) = 50;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Bonus + limit;
 }";
@@ -3361,7 +3336,7 @@ fn verbatim_targets_keep_their_semantics() {
     let source = "\
 fixed @GlobalValue: integer(4) = 1 + 2;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 @{
     local sum: integer(4) = 1 + 2;
     local product: integer(4) = sum * 3;
@@ -3374,7 +3349,7 @@ fixed Main(): integer(4)
 #[test]
 fn multi_dimensional_vlas_use_a_leading_runtime_dimension() {
     let source = "\
-fixed Fill(rows: integer(4)): integer(4)
+fixed Fill: (rows: integer(4)) integer(4)
 {
     local matrix: [rows, 3] integer(4);
     for row: integer(4) in 0..!rows
@@ -3394,7 +3369,7 @@ fixed Fill(rows: integer(4)): integer(4)
     return total;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Fill(3);
 }";
@@ -3411,14 +3386,14 @@ structure Wrap
 
     extension
     {
-        public fixed Echo<T>(this: &Wrap, value: T): T
+        public fixed Echo<T>: (this: &Wrap, value: T) T
         {
             return value;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local wrap: Wrap;
     wrap.Value = 7;
@@ -3440,13 +3415,13 @@ structure Meter
 
     extension
     {
-        public fixed Construct(this: &Meter, value: integer(4)) { this.Value = value; }
-        public fixed Read(this: &Meter): integer(4) { return this.Value; }
+        public operate construct: (this: &Meter, value: integer(4)){ this.Value = value; }
+        public fixed Read: (this: &Meter) integer(4){ return this.Value; }
         operator +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local left: Meter = Meter(2);
     local right: Meter = Meter(3);
@@ -3459,7 +3434,7 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_expressions_emit_their_end_products() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = #(2 + 3);
     local other: integer(8) = #((7 as integer(8)) * 2);
@@ -3474,13 +3449,13 @@ fn array_extension_targets_instantiate_per_length_and_element() {
     let source = "\
 extension for array(length: cardinal(4)) T
 {
-    public fixed Size(this: &[length] T): cardinal(4)
+    public fixed Size: (this: &[length] T) cardinal(4)
     {
         return (length as cardinal(4));
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values: [3] integer(4) = { 1, 2, 3 };
     local letters: [5] cardinal(4) = { 1, 2, 3, 4, 5 };
@@ -3501,7 +3476,7 @@ extension for array(length: cardinal(4)) T
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values: [4] integer(4) = { 1, 2, 3, 4 };
     local letters: [7] integer(4) = { 1, 2, 3, 4, 5, 6, 7 };
@@ -3522,7 +3497,7 @@ extension for array(length: cardinal(4)) T
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local left: [3] integer(4);
     local right: [3] integer(4);
@@ -3543,11 +3518,11 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token) { destroyed = destroyed + 1; }
+        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
     }
 }
 
-fixed Early(): integer(4)
+fixed Early: () integer(4)
 {
     heap token: Token = Token();
     if (true)
@@ -3557,13 +3532,13 @@ fixed Early(): integer(4)
     return 1;
 }
 
-fixed Late(): integer(4)
+fixed Late: () integer(4)
 {
     heap token: Token = Token();
     return 2;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: integer(4) = Early();
     local second: integer(4) = Late();
@@ -3584,11 +3559,11 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token) { destroyed = destroyed + 1; }
+        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
     }
 }
 
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     local count: integer(4) = 0;
     for index: integer(4) in 0..!3
@@ -3601,7 +3576,7 @@ fixed Run(): integer(4)
     return count;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = Run();
     return result + destroyed * 10;
@@ -3621,11 +3596,11 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token) { destroyed = destroyed + 1; }
+        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
     }
 }
 
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     heap first: Token = Token();
     heap second: Token = Token();
@@ -3633,7 +3608,7 @@ fixed Run(): integer(4)
     return 0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = Run();
     return result + destroyed * 10;
@@ -3653,16 +3628,16 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token) { destroyed = destroyed + 1; }
+        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
     }
 }
 
-fixed Use(value: Token): integer(4)
+fixed Use: (value: Token) integer(4)
 {
     return value.Value;
 }
 
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     heap token: Token = Token();
     token.Value = 3;
@@ -3671,7 +3646,7 @@ fixed Run(): integer(4)
     return seen;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = Run();
     return result + destroyed * 10;
@@ -3691,16 +3666,16 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token) { destroyed = destroyed + 1; }
+        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
     }
 }
 
-fixed Use(value: Token): integer(4)
+fixed Use: (value: Token) integer(4)
 {
     return value.Value;
 }
 
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     heap token: Token = Token();
     token.Value = 3;
@@ -3710,7 +3685,7 @@ fixed Run(): integer(4)
     return first + second;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = Run();
     return result + destroyed * 10;
@@ -3731,7 +3706,7 @@ extension for array(length: cardinal(4)) T
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: [3] integer(4);
     local second: [3] integer(4);
@@ -3756,11 +3731,11 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token) { destroyed = destroyed + 1; }
+        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
     }
 }
 
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     heap token: Token = Token();
     token.Value = 5;
@@ -3769,7 +3744,7 @@ fixed Run(): integer(4)
     return 0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = Run();
     return saved.Value + destroyed * 10;
@@ -3783,7 +3758,7 @@ fn external_linkable_symbols_bind_to_library_functions() {
     let source = "\
 linkable(\"abs\") Absolute: function(value: integer(4)) integer(4);
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Absolute(-5);
 }";
@@ -3798,7 +3773,7 @@ linkable(\"custom_twice\") Twice: function(value: integer(4)) integer(4)
     return value * 2;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Twice(6);
 }";
@@ -3810,12 +3785,12 @@ fn interfaces_inherit_members_from_base_interfaces() {
     let source = "\
 interface IBase
 {
-        public fixed Id(this: &IBase): integer(4);
+        public fixed Id: (this: &IBase) integer(4);
     }
 
 interface IDerived: IBase
 {
-        public fixed Name(this: &IDerived): integer(4);
+        public fixed Name: (this: &IDerived) integer(4);
     }
 
 class Thing: IDerived
@@ -3824,13 +3799,13 @@ class Thing: IDerived
 
     extension
     {
-        public fixed Construct(this: &Thing, value: integer(4)) { this.Value = value; }
-        public fixed Id(this: &Thing): integer(4) { return this.Value; }
-        public fixed Name(this: &Thing): integer(4) { return this.Value + 100; }
+        public operate construct: (this: &Thing, value: integer(4)){ this.Value = value; }
+        public fixed Id: (this: &Thing) integer(4){ return this.Value; }
+        public fixed Name: (this: &Thing) integer(4){ return this.Value + 100; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local thing: Thing = Thing(7);
     local derived: IDerived = thing;
@@ -3866,7 +3841,7 @@ class Registry
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Registry.Doubler(3) + Registry.Triple(2) + Registry.Doubler(5);
 }";
@@ -3881,7 +3856,7 @@ local backing: integer(4) = 3;
 
 accessor Triple: integer(4) => backing;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local before: integer(4) = Triple;
     Triple = 5;
@@ -3902,7 +3877,7 @@ accessor Count: integer(4)
     set(value) { counter = value * 2; }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: integer(4) = Count;
     Count = 4;
@@ -3916,7 +3891,7 @@ fixed Main(): integer(4)
 #[test]
 fn function_scope_accessors_back_local_storage_by_reference() {
     let source = "\
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     local storage: integer(4) = 2;
     accessor Value: integer(4) => storage;
@@ -3926,7 +3901,7 @@ fixed Run(): integer(4)
     return before * 10 + storage;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Run();
 }";
@@ -3945,7 +3920,7 @@ accessor Count: integer(4)
     set(value) { Total = value * 2; }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     Total = 1;
     Count = 5;
@@ -3958,7 +3933,7 @@ fixed Main(): integer(4)
 #[test]
 fn local_backed_accessors_support_explicit_members() {
     let source = "\
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     local storage: integer(4) = 3;
     accessor Value: integer(4) => storage
@@ -3972,7 +3947,7 @@ fixed Run(): integer(4)
     return before * 10 + storage;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Run();
 }";
@@ -3985,7 +3960,7 @@ fn right_shift_is_logical_for_signed_integers() {
     let source = "\
 fixed Shifted: integer(4) = (-1 as integer(4)) >> 1;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = -1;
     local runtime: integer(4) = value >> 1;
@@ -4004,7 +3979,7 @@ fixed Main(): integer(4)
 #[test]
 fn float_to_integer_casts_wrap_and_handle_nan() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local not_a_number: float(8) = float(8).NotANumber;
     local huge: float(8) = 2147483648.0;
@@ -4028,12 +4003,12 @@ structure Flag
 
     extension
     {
-        public fixed Construct(this: &Flag, value: boolean) { this.Value = value; }
+        public operate construct: (this: &Flag, value: boolean){ this.Value = value; }
         implicitable operator boolean(from: Flag): boolean { return from.Value; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local yes: Flag = Flag(true);
     local no: Flag = Flag(false);
@@ -4056,8 +4031,8 @@ class Base
 
     extension
     {
-        public fixed Construct(this: &Base, value: integer(4)) { this.Value = value; }
-        public fixed Get(this: &Base): integer(4) { return this.Value; }
+        public operate construct: (this: &Base, value: integer(4)){ this.Value = value; }
+        public fixed Get: (this: &Base) integer(4){ return this.Value; }
     }
 }
 
@@ -4065,11 +4040,11 @@ class Derived: Base
 {
     extension
     {
-        public fixed Construct(this: &Derived, value: integer(4)) { base.Construct(value); }
+        public operate construct: (this: &Derived, value: integer(4)){ base.Construct(value); }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local baseValue: Base = Base(1);
     local derivedValue: Derived = Derived(9);
@@ -4086,7 +4061,7 @@ fixed Main(): integer(4)
 #[test]
 fn nested_array_literals_and_combined_dimensions_are_the_same_type() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local nested: [2] [2] integer(4) = {
         { 1, 2 },
@@ -4107,7 +4082,7 @@ structure Meter
 
     extension
     {
-        public fixed Construct(this: &Meter, value: integer(4)) { this.Value = value; }
+        public operate construct: (this: &Meter, value: integer(4)){ this.Value = value; }
         operator +(left: Meter, right: Meter): Meter
         {
             return Meter(left.Value + right.Value + 100);
@@ -4115,7 +4090,7 @@ structure Meter
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local total: Meter = Meter(2);
     local increment: Meter = Meter(3);
@@ -4136,7 +4111,7 @@ fn top_level_compile_time_variables_can_be_assigned() {
 
 local value: integer(4) = X;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4156,7 +4131,7 @@ fn top_level_compile_time_compound_assignments_execute() {
 
 local value: integer(4) = X;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4183,7 +4158,7 @@ fn compile_time_blocks_execute_loops_and_branches() {
 
 local value: integer(4) = sum;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4208,7 +4183,7 @@ fn compile_time_blocks_execute_break_and_continue() {
 
 local value: integer(4) = found * 10 + index;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4218,12 +4193,12 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_blocks_interpret_function_calls() {
     let source = "\
-fixed Double(value: integer(4)): integer(4)
+fixed Double: (value: integer(4)) integer(4)
 {
     return value * 2;
 }
 
-fixed Add(left: integer(4), right: integer(4)): integer(4)
+fixed Add: (left: integer(4), right: integer(4)) integer(4)
 {
     return left + right;
 }
@@ -4235,7 +4210,7 @@ fixed Add(left: integer(4), right: integer(4)): integer(4)
 
 local value: integer(4) = second;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4246,7 +4221,7 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_blocks_interpret_recursive_functions() {
     let source = "\
-fixed Fibonacci(value: integer(4)): integer(4)
+fixed Fibonacci: (value: integer(4)) integer(4)
 {
     if (value < 2)
     {
@@ -4261,7 +4236,7 @@ fixed Fibonacci(value: integer(4)): integer(4)
 
 local value: integer(4) = result;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4285,7 +4260,7 @@ fn compile_time_blocks_execute_range_for_loops() {
 
 local value: integer(4) = total;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4296,7 +4271,7 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_functions_execute_range_for_loops() {
     let source = "\
-fixed Sum(limit: integer(4)): integer(4)
+fixed Sum: (limit: integer(4)) integer(4)
 {
     local total: integer(4) = 0;
     for index: integer(4) in 0..!limit
@@ -4312,7 +4287,7 @@ fixed Sum(limit: integer(4)): integer(4)
 
 local value: integer(4) = result;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4322,12 +4297,12 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_expressions_can_call_ordinary_functions() {
     let source = "\
-fixed Double(value: integer(4)): integer(4)
+fixed Double: (value: integer(4)) integer(4)
 {
     return value * 2;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local folded: integer(4) = #(Double(3) + 1);
     return folded;
@@ -4340,7 +4315,7 @@ fn compile_time_functions_use_the_jit_for_full_language_bodies() {
     // Float arithmetic is outside the integer interpreter, so this only works
     // when the host JIT executes the compile-time call.
     let source = "\
-fixed Halved(value: integer(4)): integer(4)
+fixed Halved: (value: integer(4)) integer(4)
 {
     local scaled: float(8) = (value as float(8)) / 2.0;
     return (scaled as integer(4));
@@ -4352,7 +4327,7 @@ fixed Halved(value: integer(4)): integer(4)
 
 local value: integer(4) = result;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4371,15 +4346,14 @@ structure Pair
 
     extension
     {
-        public fixed Construct(this: &Pair, a: integer(4), b: integer(4))
-        {
+        public operate construct: (this: &Pair, a: integer(4), b: integer(4)){
             this.A = a;
             this.B = b;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap pair: Pair = Pair(40, 2);
     return pair.A + pair.B;
@@ -4394,7 +4368,7 @@ fn heap_class_instances_support_interface_dispatch() {
     let source = "\
 interface IShape
 {
-        public fixed Area(this: &IShape): integer(4);
+        public fixed Area: (this: &IShape) integer(4);
     }
 
 class Square: IShape
@@ -4403,12 +4377,12 @@ class Square: IShape
 
     extension
     {
-        public fixed Construct(this: &Square, side: integer(4)) { this.Side = side; }
-        public fixed Area(this: &Square): integer(4) { return this.Side * this.Side; }
+        public operate construct: (this: &Square, side: integer(4)){ this.Side = side; }
+        public fixed Area: (this: &Square) integer(4){ return this.Side * this.Side; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap square: Square = Square(4);
     local shape: IShape = square;
@@ -4424,7 +4398,7 @@ fixed Main(): integer(4)
 #[test]
 fn for_statements_may_omit_the_iteration_variable() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local count: integer(4) = 0;
     for 0..!5
@@ -4450,7 +4424,7 @@ fixed Main(): integer(4)
 fn no_optimize_markers_and_keyword_names_keep_their_values() {
     // `@( ... )`, `local @Name` and keyword spellings as names (§2.4, §14.3.1).
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local integer: integer(4) = 4;
     local @marked: @integer(4) = 1 + 2;
@@ -4465,13 +4439,13 @@ fn array_parameter_expansion_works_in_function_types_and_literals() {
     // §3.6.1/§8.2: `[Name: Type] T` expands to a &plus the binding
     // parameters in function type constructors and function literals.
     let source = "\
-fixed Apply(handler: function(message[length: cardinal(4)]: cardinal(1)) integer(4)): integer(4)
+fixed Apply: (handler: function(message[length: cardinal(4)]: cardinal(1)) integer(4)) integer(4)
 {
     local bytes: [3] cardinal(1) = \"\\x01\\x02\\x03\";
     return handler((bytes as &cardinal(1)), 3);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Apply(
         (array(length: cardinal(4)) cardinal(1)) integer(4) =>
@@ -4487,12 +4461,12 @@ fn wildcard_parameters_accept_unchecked_trailing_arguments() {
     // §3.6.3: only the fixed parameter prefix is validated; arguments matched by
     // `wildcard` are passed unchecked using the platform ABI.
     let source = "\
-fixed Ignore(first: integer(4), wildcard): integer(4)
+fixed Ignore: (first: integer(4), wildcard) integer(4)
 {
     return first;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Ignore(40, \"ignored\", true, 12345);
 }";
@@ -4506,7 +4480,7 @@ fn wildcard_linkable_function_accepts_a_string_argument() {
     let source = "\
 linkable(\"printf\") PrintFormat(wildcard);
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     PrintFormat(\"HelloWorld\\n\\0\");
     return 0;
@@ -4520,7 +4494,7 @@ fn omitted_for_binding_infers_the_range_type_from_typed_expressions() {
     // iteration variable the literal `1` adopts the type of `x` (integer(4)),
     // so no i8/i32 mismatch reaches LLVM.
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local x: integer(4) = 3;
     local count: integer(4) = 0;
@@ -4547,8 +4521,7 @@ structure Vector3
 
     extension
     {
-        public fixed Construct(this: &Vector3, x: float(4), y: float(4), z: float(4))
-        {
+        public operate construct: (this: &Vector3, x: float(4), y: float(4), z: float(4)){
             this.X = x;
             this.Y = y;
             this.Z = z;
@@ -4556,7 +4529,7 @@ structure Vector3
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local o = Vector3(0, 0, 0);
     local p = Vector3(1.5, 2.5, 3.5);
@@ -4578,7 +4551,7 @@ structure V
 
     extension
     {
-        public fixed Construct(this: &V, x: integer(4)) { this.X = x; }
+        public operate construct: (this: &V, x: integer(4)){ this.X = x; }
         operator +(a: &V, b: &V): V
         {
             a.X = a.X + b.X;
@@ -4587,7 +4560,7 @@ structure V
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local a = V(1);
     local b = V(2);
@@ -4606,7 +4579,7 @@ structure V
 
     extension
     {
-        public fixed Construct(this: &V, x: integer(4)) { this.X = x; }
+        public operate construct: (this: &V, x: integer(4)){ this.X = x; }
         operator +(a: &V, b: &V): V
         {
             a.X = a.X + b.X;
@@ -4615,7 +4588,7 @@ structure V
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local a = V(1);
     local b = V(2);
@@ -4628,7 +4601,7 @@ fixed Main(): integer(4)
 #[test]
 fn as_conversions_and_circular_shifts_work() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local i: integer(4) = 100;
     local f: float(8) = i as float(8);
@@ -4648,7 +4621,7 @@ fixed Main(): integer(4)
 #[test]
 fn directional_ranges_and_inferred_for_bindings_work() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[4]: integer(4) = { 1, 2, 3, 4 };
     local total: integer(4) = 0;
@@ -4687,7 +4660,7 @@ fixed Main(): integer(4)
 #[test]
 fn array_literal_range_expansion_honours_direction() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local ascending: [3] integer(4) = {[1..<4]};
     local descending: [3] integer(4) = {[4..>1]};
@@ -4711,7 +4684,7 @@ fn lazy_two_phase_forward_fixed_constants_work() {
     fixed Enabled: boolean = true;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Value;
 }";
@@ -4731,7 +4704,7 @@ module M
 
 #{ fixed Enabled: boolean = true; }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return M.Value;
 }";
@@ -4751,7 +4724,7 @@ local class: integer(4) = 1;
 
 @class integer { }
 
-fixed Main(): @integer(4)
+fixed Main: () @integer(4)
 {
     local x: @integer(4) = 1;
     return x;
@@ -4762,7 +4735,7 @@ fixed Main(): @integer(4)
 #[test]
 fn forced_statement_keyword_after_shadowing_works() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local if: integer(4) = 0;
     local x: integer(4) = 1;
@@ -4788,7 +4761,7 @@ union Bits { class: integer(4); }
 
 class Marker { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Palette.class;
 }";
@@ -4802,7 +4775,7 @@ fn top_level_compile_time_do_while_executes() {
 
 local value: integer(4) = counter;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -4832,7 +4805,7 @@ structure Buffer
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local buffer: Buffer = Buffer();
     return buffer[0];
@@ -4854,7 +4827,7 @@ class Box
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: Box = Box();
     local second: Box = Box();
@@ -4869,7 +4842,7 @@ fn function_body_compile_time_block_end_products_are_retained() {
     // `#{}` does not constitute a scope and its declarations/end products stay
     // available to the enclosing (§11.4) .
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #{ local value: integer(4) = 1; }
     return value;
@@ -4880,7 +4853,7 @@ fixed Main(): integer(4)
 #[test]
 fn function_body_compile_time_block_assignments_execute_before_the_return_value() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #{ local value: integer(4) = 1; value = 2; }
     return value;
@@ -4891,7 +4864,7 @@ fixed Main(): integer(4)
 #[test]
 fn literal_expressions_infer_the_expected_integer_type() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local a: integer(4) = -2 * 3;
     local c: integer(4) = 1 + 2 << 3;
@@ -4906,17 +4879,17 @@ fixed Main(): integer(4)
 #[test]
 fn float_special_values_and_overload_resolution_work() {
     let source = "\
-fixed Pick(a: integer(4), b: integer(4)): integer(4)
+fixed Pick: (a: integer(4), b: integer(4)) integer(4)
 {
     return 1;
 }
 
-fixed Pick(a: float(4), b: float(4)): float(4)
+fixed Pick: (a: float(4), b: float(4)) float(4)
 {
     return 2.0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local i: integer(4) = Pick(1, 2);
     local f: float(4) = Pick(1.0, 2.0);
@@ -4932,7 +4905,7 @@ fixed Main(): integer(4)
 #[test]
 fn heap_value_storage_can_be_assigned_and_disposed() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap number: integer(4) = 42;
     number = 43;
@@ -4962,7 +4935,7 @@ class Counter
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local counter: Counter = Counter();
     counter.Value = 3;
@@ -4981,7 +4954,7 @@ fixed Desugar: () integer(4) =
         return 7;
     };
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     do { local x: integer(4) = 1; x = 2; } while (x == 1);
     return Desugar();
@@ -4998,7 +4971,7 @@ class Node
     public Value: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap first: Node = Node();
     heap second: Node = Node();
@@ -5021,14 +4994,13 @@ class Node
 
     extension
     {
-        public fixed Destruct(this: &Node)
-        {
+        public operate destruct: (this: &Node){
             destroyed = destroyed + 1;
         }
     }
 }
 
-fixed Run(): integer(4)
+fixed Run: () integer(4)
 {
     heap first: Node = Node();
     heap second: Node = Node();
@@ -5037,7 +5009,7 @@ fixed Run(): integer(4)
     return 0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = Run();
     return result + destroyed;
@@ -5059,7 +5031,7 @@ fn compile_time_match_and_do_while_execute_in_top_level_blocks() {
 
 local value: integer(4) = x;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -5069,7 +5041,7 @@ fixed Main(): integer(4)
 #[test]
 fn compile_time_function_interpreter_runs_match_and_do_while() {
     let source = "\
-fixed Compute(): integer(4)
+fixed Compute: () integer(4)
 {
     local x: integer(4) = 0;
     do { x = x + 1; } while (x < 3);
@@ -5084,7 +5056,7 @@ fixed Compute(): integer(4)
 
 local value: integer(4) = result;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -5094,7 +5066,7 @@ fixed Main(): integer(4)
 #[test]
 fn non_leading_runtime_array_dimensions_are_allocated_and_indexed() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local rows: cardinal(4) = 2;
     local columns: cardinal(4) = 3;
@@ -5121,7 +5093,7 @@ fn compile_time_scalar_heap_allocation_executes() {
 
 local value: integer(4) = result;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -5143,7 +5115,7 @@ fn compile_time_heap_counter_is_usable_in_control_flow() {
 
 local value: integer(4) = result;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return value;
 }";
@@ -5161,21 +5133,20 @@ class Token
 
     extension
     {
-        public fixed Destruct(this: &Token)
-        {
+        public operate destruct: (this: &Token){
             destroyed = destroyed + 1;
         }
     }
 }
 
-fixed Make(): Token
+fixed Make: () Token
 {
     heap token: Token = Token();
     token.Value = 5;
     return token;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local made: Token = Make();
     local value: integer(4) = made.Value;
@@ -5193,14 +5164,14 @@ class Token
     public Value: integer(4);
 }
 
-fixed Make(): Token
+fixed Make: () Token
 {
     heap(DefaultAllocator) token: Token = Token();
     token.Value = 5;
     return token;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local made: Token = Make();
     local value: integer(4) = made.Value;
@@ -5223,7 +5194,7 @@ class Holder
     public Target: &Token;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     token.Value = 7;
@@ -5239,7 +5210,7 @@ fixed Main(): integer(4)
 #[test]
 fn inline_assembly_mov_and_readwrite_execute() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local value: integer(4) = 7;
@@ -5262,18 +5233,18 @@ fn default_parameter_expression_is_evaluated_at_the_call_site() {
     let source = "\
 local calls: integer(4) = 0;
 
-fixed Next(): integer(4)
+fixed Next: () integer(4)
 {
     calls = calls + 1;
     return calls;
 }
 
-fixed Add(value: integer(4) = Next()): integer(4)
+fixed Add: (value: integer(4) = Next()) integer(4)
 {
     return value + 10;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: integer(4) = Add();
     local second: integer(4) = Add();
@@ -5289,7 +5260,7 @@ fixed Main(): integer(4)
 #[test]
 fn inline_assembly_multiple_outputs_execute() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: integer(4) = 0;
     local second: integer(4) = 0;
@@ -5314,19 +5285,17 @@ class Token
 
     extension
     {
-        public fixed Destruct(this: &Token)
-        {
+        public operate destruct: (this: &Token){
             destroyed = destroyed + 1;
         }
     }
 }
 
-fixed Release(token: Token)
-{
+fixed Release: (token: Token){
     dispose token;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     Release(token);
@@ -5346,14 +5315,13 @@ class Token
 
     extension
     {
-        public fixed Destruct(this: &Token)
-        {
+        public operate destruct: (this: &Token){
             order = order * 10 + 1;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     {
         heap token: Token = Token();
@@ -5377,14 +5345,13 @@ class Token
 
     extension
     {
-        public fixed Destruct(this: &Token)
-        {
+        public operate destruct: (this: &Token){
             order = order * 10 + 1;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     {
         heap token: Token = Token();
@@ -5403,7 +5370,7 @@ fixed Main(): integer(4)
 #[test]
 fn environment_facts_values_and_queries_execute() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local facts: EnvironmentFacts = Environment.Host;
     local platform: PlatformKind = facts.Platform;
@@ -5425,7 +5392,7 @@ fixed Main(): integer(4)
 #[test]
 fn environment_module_members_are_materialised() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local facts: EnvironmentFacts = Environment.Target;
     local kind: EnvironmentKind = Environment.Kind;
@@ -5450,21 +5417,20 @@ structure Token
 
     extension
     {
-        public fixed Destruct(this: &Token)
-        {
+        public operate destruct: (this: &Token){
             destroyed = destroyed + 1;
         }
     }
 }
 
-fixed Make(): Token
+fixed Make: () Token
 {
     heap token: Token = Token();
     token.Value = 5;
     return token;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local made: Token = Make();
     return made.Value + destroyed * 10;
@@ -5475,12 +5441,12 @@ fixed Main(): integer(4)
 #[test]
 fn environment_facts_parameter_queries_execute() {
     let source = "\
-fixed IsLinux(facts: EnvironmentFacts): boolean
+fixed IsLinux: (facts: EnvironmentFacts) boolean
 {
     return facts.PlatformIs(\"Linux\");
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     if (IsLinux(Environment.Host))
     {
@@ -5494,17 +5460,17 @@ fixed Main(): integer(4)
 #[test]
 fn environment_facts_parameters_are_compile_time_specialized() {
     let source = "\
-fixed IsLinux(facts: EnvironmentFacts): boolean
+fixed IsLinux: (facts: EnvironmentFacts) boolean
 {
     return #(facts.PlatformIs(\"Linux\"));
 }
 
-fixed Wrapper(facts: EnvironmentFacts): boolean
+fixed Wrapper: (facts: EnvironmentFacts) boolean
 {
     return IsLinux(facts);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     if (Wrapper(Environment.Host))
     {
@@ -5518,17 +5484,17 @@ fixed Main(): integer(4)
 #[test]
 fn environment_facts_function_results_specialize_callers() {
     let source = "\
-fixed Facts(): EnvironmentFacts
+fixed Facts: () EnvironmentFacts
 {
     return Environment.Host;
 }
 
-fixed IsLinux(facts: EnvironmentFacts): boolean
+fixed IsLinux: (facts: EnvironmentFacts) boolean
 {
     return #(facts.PlatformIs(\"Linux\"));
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     if (IsLinux(Facts()))
     {
@@ -5547,12 +5513,12 @@ class Holder
     public Facts: EnvironmentFacts;
 }
 
-fixed IsLinux(facts: EnvironmentFacts): boolean
+fixed IsLinux: (facts: EnvironmentFacts) boolean
 {
     return #(facts.PlatformIs(\"Linux\"));
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local holder: Holder = Holder();
     holder.Facts = Environment.Host;
@@ -5570,7 +5536,7 @@ fn compile_time_trap_throw_and_finally_execute() {
     let source = "\
 #{ trap { throw Exception(); } catch error: Exception { local caught: integer(4) = 4; } finally { local done: integer(4) = 2; } }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return caught * 10 + done;
 }";
@@ -5585,17 +5551,17 @@ class Holder
     public Facts: EnvironmentFacts;
 }
 
-fixed IsLinux(facts: EnvironmentFacts): boolean
+fixed IsLinux: (facts: EnvironmentFacts) boolean
 {
     return #(facts.PlatformIs(\"Linux\"));
 }
 
-fixed Check(holder: Holder): boolean
+fixed Check: (holder: Holder) boolean
 {
     return IsLinux(holder.Facts);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local holder: Holder = Holder();
     holder.Facts = Environment.Host;
@@ -5618,7 +5584,7 @@ class Token
 
 #{ heap token: Token = Token(); token.Value = 5; local result: integer(4) = 0; match token { case is Token { result = token.Value; } } }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return result;
 }";
@@ -5630,7 +5596,7 @@ fn direct_interface_contracts_and_implicit_this_fields_work() {
     let source = "\
 interface IValue
 {
-    public fixed Get(this: IValue): integer(4);
+    public fixed Get: (this: IValue) integer(4);
 }
 
 class Box: IValue
@@ -5639,14 +5605,14 @@ class Box: IValue
 
     extension
     {
-        public fixed Get(this: Box): integer(4)
+        public fixed Get: (this: Box) integer(4)
         {
             return Data;
         }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: Box = Box();
     box.Data = 7;
@@ -5667,12 +5633,12 @@ enumeration Status: integer(4)
 
 local current: Status = Running;
 
-fixed GetDefault(): Status
+fixed GetDefault: () Status
 {
     return Pending;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     if (current == Running && GetDefault() == Pending) { return 3; }
     return 0;
@@ -5686,7 +5652,7 @@ fn global_fixed_constants_infer_their_types() {
 fixed Flag = true;
 fixed Answer = 42;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     if (Flag && Answer == 42) { return 1; }
     return 0;
@@ -5709,7 +5675,7 @@ union Number
     Float: float(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local none: Option = None;
     local some: Option = Some(3);
@@ -5737,7 +5703,7 @@ class MyClass
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local object: MyClass = MyClass();
     return object.Inc(4);
@@ -5750,7 +5716,7 @@ fn linkable_variables_with_initializers_keep_external_symbols() {
     let source = "\
 linkable ExternalCounter: integer(4) = 7;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return ExternalCounter;
 }";
@@ -5771,7 +5737,7 @@ else
     fixed Value: integer(4) = 9;
 }
 
-fixed Main(): integer(4) { return Value; }";
+fixed Main: () integer(4){ return Value; }";
     assert_eq!(run_program(source), 5);
 }
 
@@ -5795,7 +5761,7 @@ class MyException: Exception
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return result;
 }";
@@ -5807,7 +5773,7 @@ fn coalescing_throw_supports_explicit_exception_on_empty_optional() {
     let source = "\
 class MyException: Exception { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local maybe: Optional<integer(4)> = Optional<integer(4)>.Null;
     trap
@@ -5823,7 +5789,7 @@ fixed Main(): integer(4)
 #[test]
 fn bare_coalescing_throw_throws_any_alternative_payload() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: Result<integer(4); integer(4)> = Result<integer(4); integer(4)>.Alternative(7);
     trap
@@ -5845,8 +5811,7 @@ class Token
 
     extension
     {
-        public fixed Construct(this: &Token, value: integer(4))
-        {
+        public operate construct: (this: &Token, value: integer(4)){
             this.Value = value;
         }
     }
@@ -5857,7 +5822,7 @@ class Token
     local seen: integer(4) = token.Value;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return seen;
 }";
@@ -5877,7 +5842,7 @@ structure Token
     token.Value = 5;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local copy: Token = token;
     return copy.Value;
@@ -5894,13 +5859,11 @@ class Token
 
     extension
     {
-        public fixed Init(this: Token)
-        {
+        public fixed Init: (this: Token){
             this.Value = 9;
         }
 
-        public fixed Construct(this: Token)
-        {
+        public operate construct: (this: Token){
             this.Init();
         }
     }
@@ -5911,7 +5874,7 @@ class Token
     local seen: integer(4) = token.Value;
 }
 
-fixed Main(): integer(4) { return seen; }";
+fixed Main: () integer(4){ return seen; }";
     assert_eq!(run_program(source), 9);
 }
 
@@ -5922,7 +5885,7 @@ fn compile_time_arrays_copy_to_runtime_constants() {
     heap values: [3] integer(4) = { 1, 2, 3 };
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local copy: [3] integer(4) = values;
     return copy[1];
@@ -5937,7 +5900,7 @@ fn compile_time_strings_copy_as_runtime_byte_arrays() {
     heap text: [5] cardinal(1) = \"hello\";
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local bytes: [5] cardinal(1) = text;
     return bytes[0] as integer(4);
@@ -5958,7 +5921,7 @@ enumeration Status: integer(4)
     heap status: Status = Status.Running;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local copied: Status = status;
     if (copied == Status.Running) { return 1; }
@@ -5987,7 +5950,7 @@ variant Option
     heap option: Option = Option.Some(3);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local number_copy: Number = number;
     local option_copy: Option = option;
@@ -6016,7 +5979,7 @@ class Node
     local seen: integer(4) = first.Next.Next.Value;
 }
 
-fixed Main(): integer(4) { return seen; }";
+fixed Main: () integer(4){ return seen; }";
     assert_eq!(run_program(source), 1);
 }
 
@@ -6038,7 +6001,7 @@ structure Outer
     outer.Inner.X = 7;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local copy: Outer = outer;
     return copy.Inner.X;
@@ -6067,7 +6030,7 @@ class Parent
     local seen: integer(4) = parent.Child.Value;
 }
 
-fixed Main(): integer(4) { return seen; }";
+fixed Main: () integer(4){ return seen; }";
     assert_eq!(run_program(source), 5);
 }
 
@@ -6085,7 +6048,7 @@ structure Bag
     bag.Values[1] = 4;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local copy: Bag = bag;
     return copy.Values[1];
@@ -6101,8 +6064,8 @@ class Token
     public Value: integer(4);
     extension
     {
-        public fixed Construct(this: Token) { destroyed = destroyed + 1; }
-        public fixed Destruct(this: Token) { destroyed = destroyed + 10; }
+        public operate construct: (this: Token){ destroyed = destroyed + 1; }
+        public operate destruct: (this: Token){ destroyed = destroyed + 10; }
     }
 }
 
@@ -6113,14 +6076,14 @@ class Token
     heap other: Token = Token();
 }
 
-fixed Main(): integer(4) { return destroyed; }";
+fixed Main: () integer(4){ return destroyed; }";
     assert_eq!(run_program(source), 22);
 }
 
 #[test]
 fn inline_assembly_accepts_float_and_double_operands() {
     let source = "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: float(4) = 1.5;
     local result: float(4) = 0.0;

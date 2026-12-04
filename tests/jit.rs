@@ -31,12 +31,12 @@ fn function_named(sema: &SemaResult, name: &str) -> u32 {
 }
 
 const PROGRAM: &str = "\
-fixed Double(value: integer(4)): integer(4)
+fixed Double: (value: integer(4)) integer(4)
 {
     return value * 2;
 }
 
-fixed Fibonacci(value: integer(4)): integer(4)
+fixed Fibonacci: (value: integer(4)) integer(4)
 {
     if (value < 2)
     {
@@ -45,7 +45,7 @@ fixed Fibonacci(value: integer(4)): integer(4)
     return Fibonacci(value - 1) + Fibonacci(value - 2);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }";

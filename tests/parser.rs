@@ -28,7 +28,7 @@ fn parse_ok(source: &str) -> Ast {
 
 #[test]
 fn parses_a_function_definition() {
-    let ast = parse_ok("fixed Main(): integer(4) { return 0; }");
+    let ast = parse_ok("fixed Main: () integer(4){ return 0; }");
     assert_eq!(ast.roots.len(), 1);
     match &ast.node(ast.roots[0]).kind {
         NodeKind::Fixed(declaration) => {
@@ -49,7 +49,7 @@ fn parses_a_function_definition() {
 #[test]
 fn parses_local_definitions_with_shorthands() {
     let ast = parse_ok(
-        "fixed Main(): integer(4) {\n\
+        "fixed Main: () integer(4){\n\
              local a: integer(4) = 1;\n\
              local b[5]: integer(4);\n\
              local c = 2;\n\
@@ -66,7 +66,7 @@ fn parses_class_with_fields_and_extension() {
         "class Counter {\n\
              private Count: integer(4);\n\
              extension {\n\
-                 public fixed Value(): integer(4) { return Count; }\n\
+                 public fixed Value: () integer(4){ return Count; }\n\
              }\n\
          }",
     );
@@ -90,7 +90,7 @@ fn parses_class_with_fields_and_extension() {
 #[test]
 fn parses_statements_and_expressions() {
     let ast = parse_ok(
-        "fixed Main(): integer(4) {\n\
+        "fixed Main: () integer(4){\n\
              local x: integer(4) = 1 + 2 * 3;\n\
              if x > 3 { x = x - 1; } else if x == 3 { x += 1; } else { x = 0; }\n\
              while x < 10 { x = x << 1; }\n\
@@ -106,7 +106,7 @@ fn parses_statements_and_expressions() {
 #[test]
 fn parses_array_literals_and_ranges() {
     let ast = parse_ok(
-        "fixed Main(): integer(4) {\n\
+        "fixed Main: () integer(4){\n\
              local a[6]: integer(4) = { 1, 2, [2: 3], [1..5] };\n\
              local b[6]: integer(4) = { [0..2..10] };\n\
              return 0;\n\
@@ -118,7 +118,7 @@ fn parses_array_literals_and_ranges() {
 #[test]
 fn parses_null_coalescing_with_continuations() {
     let ast = parse_ok(
-        "fixed Main(): integer(4) {\n\
+        "fixed Main: () integer(4){\n\
              local x: integer(4) = 0;\n\
              local y: integer(4) = x ?? throw 5;\n\
              local z: integer(4) = x ?? return 1;\n\
@@ -153,10 +153,10 @@ fn parses_generic_declarations_and_monomorphization() {
     let ast = parse_ok(
         "class Box<T> {\n\
              extension {\n\
-                 public fixed Get(): T { return Value; }\n\
+                 public fixed Get: () T{ return Value; }\n\
              }\n\
          }\n\
-         fixed Main(): integer(4) {\n\
+         fixed Main: () integer(4){\n\
              local b: Box<integer(4)> = uninitialized;\n\
              return 0;\n\
          }",
@@ -166,7 +166,7 @@ fn parses_generic_declarations_and_monomorphization() {
 
 #[test]
 fn reports_errors_without_panicking() {
-    let (_ast, errors) = parse("fixed Main(): integer(4) { local x: = ; }");
+    let (_ast, errors) = parse("fixed Main: () integer(4){ local x: = ; }");
     assert!(!errors.is_empty());
 }
 

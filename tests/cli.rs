@@ -100,7 +100,7 @@ fn check_accepts_a_valid_program() {
     let directory = std::env::temp_dir().join(format!("ainsc-cli-ok-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let source = directory.join("main.ns");
-    std::fs::write(&source, "fixed Main(): integer(4) { return 0; }\n").expect("write source");
+    std::fs::write(&source, "fixed Main: () integer(4){ return 0; }\n").expect("write source");
 
     let output = ai_nsc()
         .args(["check", source.to_str().expect("utf-8 path")])
@@ -119,7 +119,7 @@ fn check_rejects_an_invalid_program() {
     let directory = std::env::temp_dir().join(format!("ainsc-cli-bad-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let source = directory.join("main.ns");
-    std::fs::write(&source, "fixed Main(): integer(4) { return true; }\n").expect("write source");
+    std::fs::write(&source, "fixed Main: () integer(4){ return true; }\n").expect("write source");
 
     let output = ai_nsc()
         .args(["check", source.to_str().expect("utf-8 path")])
@@ -140,7 +140,7 @@ fn operator_accessibility_modifier_is_rejected() {
     let path = directory.join("main.ns");
     std::fs::write(
         &path,
-        "structure Left { public X: integer(4); }\n\nextension for Left\n{\n    public operator +(left: Left, right: Left): Left { return Left(left.X + right.X); }\n}\n\nfixed Main(): integer(4) { return 0; }\n",
+        "structure Left { public X: integer(4); }\n\nextension for Left\n{\n    public operator +(left: Left, right: Left): Left { return Left(left.X + right.X); }\n}\n\nfixed Main: () integer(4) { return 0; }\n",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -210,7 +210,7 @@ structure Bad<T: class>
     public Value: T;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local bad: Bad<integer(4)>;
     return 0;
@@ -231,7 +231,7 @@ structure Box<T>
     public Value: T;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: Box;
     return 0;
@@ -249,7 +249,7 @@ structure Box<T>
     public Value: T;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local box: Box<integer(4); integer(4)>;
     return 0;
@@ -264,7 +264,7 @@ fn sealed_base_class_is_rejected_without_fields() {
         "\
 sealed class Root { }
 class Child: Root { }
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("sealed"), "{stderr}");
 }
@@ -274,7 +274,7 @@ fn abstract_class_cannot_be_instantiated() {
     let stderr = check_source(
         "\
 abstract class Service { }
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local service: Service = Service();
     return 0;
@@ -287,8 +287,8 @@ fixed Main(): integer(4)
 fn duplicate_entry_point_is_reported() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4) { return 1; }
-fixed Main(value: integer(4)): integer(4) { return 2; }",
+fixed Main: () integer(4){ return 1; }
+fixed Main: (value: integer(4)) integer(4){ return 2; }",
     );
     assert!(stderr.contains("exactly one 'Main'"), "{stderr}");
 }
@@ -302,7 +302,7 @@ structure Point
     public X: integer(4);
     public X: integer(4);
 }
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("duplicate field"), "{stderr}");
 }
@@ -314,10 +314,10 @@ fn derived_class_must_declare_a_constructor_for_a_non_trivial_base() {
 class Base
 {
     public X: integer(4);
-    extension { public fixed Construct(this: &Base, x: integer(4)) { this.X = x; } }
+    extension { public operate construct: (this: &Base, x: integer(4)){ this.X = x; } }
 }
 class Derived : Base { }
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("must declare a constructor"), "{stderr}");
 }
@@ -329,16 +329,16 @@ fn constructor_must_start_by_calling_the_base_constructor() {
 class Base
 {
     public X: integer(4);
-    extension { public fixed Construct(this: &Base, x: integer(4)) { this.X = x; } }
+    extension { public operate construct: (this: &Base, x: integer(4)){ this.X = x; } }
 }
 class Derived : Base
 {
     extension
     {
-        public fixed Construct(this: &Derived) { this.X = 1; }
+        public operate construct: (this: &Derived){ this.X = 1; }
     }
 }
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("base.Construct"), "{stderr}");
 }
@@ -349,10 +349,10 @@ fn use_only_affects_the_rest_of_its_scope() {
         "\
 module A
 {
-    fixed Value(): integer(4) { return 5; }
+    fixed Value: () integer(4){ return 5; }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     {
         use A;
@@ -369,7 +369,7 @@ fn constant_requires_an_initializer() {
     let stderr = check_source(
         "\
 fixed Bad: integer(4);
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("must be initialized"), "{stderr}");
 }
@@ -378,7 +378,7 @@ fixed Main(): integer(4) { return 0; }",
 fn legacy_illegal_literal_is_not_a_keyword_in_1_16() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local ratio: float(8) = illegal;
     return 0;
@@ -391,7 +391,7 @@ fixed Main(): integer(4)
 fn return_is_rejected_in_a_finally_block() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     trap
     {
@@ -410,7 +410,7 @@ fixed Main(): integer(4)
 fn break_and_continue_are_rejected_in_a_finally_block() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     for i: integer(4) in 1..3
     {
@@ -433,11 +433,11 @@ fixed Main(): integer(4)
 fn function_must_return_on_every_path() {
     let stderr = check_source(
         "\
-fixed Missing(flag: boolean): integer(4)
+fixed Missing: (flag: boolean) integer(4)
 {
     if (flag) { return 1; }
 }
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("not all code paths"), "{stderr}");
 }
@@ -446,7 +446,7 @@ fixed Main(): integer(4) { return 0; }",
 fn dispose_requires_a_class_or_structure_variable() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local number: integer(4) = 3;
     dispose number;
@@ -460,7 +460,7 @@ fixed Main(): integer(4)
 fn uninitialized_is_rejected_outside_an_initializer() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 1;
     value = uninitialized;
@@ -480,7 +480,7 @@ variant Maybe
     Nothing;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: Maybe = Some;
     return 0;
@@ -497,7 +497,7 @@ fn constant_out_of_bounds_index_warns_without_failing() {
     std::fs::write(
         &path,
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[3]: integer(4) = { 1, 2, 3 };
     return values[5];
@@ -528,7 +528,7 @@ fn array_pointer_conversion_warns_without_failing() {
     std::fs::write(
         &path,
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[3]: integer(4) = { 1, 2, 3 };
     local p: &integer(4) = (values as &integer(4));
@@ -567,7 +567,7 @@ variant Status
     Done;
 }
 
-fixed Describe(state: Status): integer(4)
+fixed Describe: (state: Status) integer(4)
 {
     match state
     {
@@ -577,7 +577,7 @@ fixed Describe(state: Status): integer(4)
     return 0;
 }
 
-fixed Main(): integer(4) { return Describe(Status.Idle); }",
+fixed Main: () integer(4){ return Describe(Status.Idle); }",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -597,7 +597,7 @@ fixed Main(): integer(4) { return Describe(Status.Idle); }",
 fn heap_allocator_must_be_an_allocator() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local allocator: integer(4) = 1;
     heap(allocator) value: integer(4) = 1;
@@ -611,7 +611,7 @@ fixed Main(): integer(4)
 fn compile_time_expression_rejects_runtime_values() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 4;
     local derived: integer(4) = #(value + 1);
@@ -634,7 +634,7 @@ structure Token
     public Value: integer(4);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap made: Token = Token();
     dispose made;
@@ -664,7 +664,7 @@ fn pointer_to_pointer_conversion_warns_without_failing() {
     std::fs::write(
         &path,
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values[2]: integer(4) = { 1, 2 };
     local p: &integer(4) = (values as &integer(4));
@@ -690,7 +690,7 @@ fixed Main(): integer(4)
 fn array_cast_between_different_byte_sizes_is_diagnosed() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local words[2]: cardinal(4) = { 7, 0 };
     local bytes: [3] cardinal(2) = (words as [3] cardinal(2));
@@ -704,7 +704,7 @@ fixed Main(): integer(4)
 fn compile_time_assertion_failure_is_reported() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #{
         Compiler.Assert(false, \"must be true\");
@@ -719,7 +719,7 @@ fixed Main(): integer(4)
 fn compiler_api_is_rejected_outside_compile_time_code() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     Compiler.Assert(true);
     return 0;
@@ -739,11 +739,11 @@ static class Utility
 {
     extension
     {
-        public static fixed Twice(value: integer(4)): integer(4) { return value * 2; }
+        public static fixed Twice: (value: integer(4)) integer(4){ return value * 2; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local instance: Utility = Utility();
     return instance.Twice(4);
@@ -759,12 +759,12 @@ fixed Main(): integer(4)
 fn missing_required_argument_is_reported() {
     let stderr = check_source(
         "\
-fixed Sum(a: integer(4), b: integer(4)): integer(4)
+fixed Sum: (a: integer(4), b: integer(4)) integer(4)
 {
     return a + b;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Sum(a: 1);
 }",
@@ -776,16 +776,16 @@ fixed Main(): integer(4)
 fn compile_time_parameter_requires_a_constant_argument() {
     let stderr = check_source(
         "\
-fixed Runtime(): integer(4) { return 7; }
+fixed Runtime: () integer(4){ return 7; }
 
-fixed Apply(#value: integer(4)): integer(4)
+fixed Apply: (#value: integer(4)) integer(4)
 {
     #{
         return value + 1;
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Apply(Runtime());
 }",
@@ -807,12 +807,12 @@ fn multiple_input_files_form_one_program() {
     let program = directory.join("program.ns");
     std::fs::write(
         &library,
-        "fixed Triple(value: integer(4)): integer(4)\n{\n    return value * 3;\n}",
+        "fixed Triple: (value: integer(4)) integer(4)\n{\n    return value * 3;\n}",
     )
     .expect("write library");
     std::fs::write(
         &program,
-        "fixed Main(): integer(4)\n{\n    return Triple(4);\n}",
+        "fixed Main: () integer(4)\n{\n    return Triple(4);\n}",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -846,7 +846,7 @@ fn nolaa_disposes_heap_units_on_return_without_warning() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "structure Node\n{\n    public Value: integer(4);\n}\n\nfixed Main(): integer(4)\n{\n    heap leaked: Node = Node();\n    leaked.Value = 4;\n    return leaked.Value;\n}",
+        "structure Node\n{\n    public Value: integer(4);\n}\n\nfixed Main: () integer(4)\n{\n    heap leaked: Node = Node();\n    leaked.Value = 4;\n    return leaked.Value;\n}",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -876,7 +876,7 @@ fn use_after_dispose_warns_about_early_dispose() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "structure Node\n{\n    public Value: integer(4);\n}\n\nfixed Main(): integer(4)\n{\n    heap early: Node = Node();\n    early.Value = 2;\n    dispose(early);\n    return early.Value;\n}",
+        "structure Node\n{\n    public Value: integer(4);\n}\n\nfixed Main: () integer(4)\n{\n    heap early: Node = Node();\n    early.Value = 2;\n    dispose(early);\n    return early.Value;\n}",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -902,12 +902,12 @@ class Secret
 
     extension
     {
-        public fixed Construct(this: &Secret) { this.Hidden = 1; }
-        private fixed HiddenMethod(this: &Secret): integer(4) { return this.Hidden; }
+        public operate construct: (this: &Secret){ this.Hidden = 1; }
+        private fixed HiddenMethod: (this: &Secret) integer(4){ return this.Hidden; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local secret: Secret = Secret();
     local value: integer(4) = secret.Hidden;
@@ -934,7 +934,7 @@ class Cat: Animal
 {
     extension
     {
-        public fixed Read(this: &Cat): integer(4) { return this.Name; }
+        public fixed Read: (this: &Cat) integer(4){ return this.Name; }
     }
 }
 
@@ -942,11 +942,11 @@ class Stranger
 {
     extension
     {
-        public fixed Peek(this: &Stranger, target: Animal): integer(4) { return target.Name; }
+        public fixed Peek: (this: &Stranger, target: Animal) integer(4){ return target.Name; }
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("'Name' is not accessible"), "{stderr}");
 }
@@ -961,12 +961,12 @@ class Locked
 
     extension
     {
-        public fixed Construct(this: &Locked, value: integer(4)) { this.Value = value; }
-        public fixed TryChange(this: &Locked) { this.Value = 9; }
+        public operate construct: (this: &Locked, value: integer(4)){ this.Value = value; }
+        public fixed TryChange: (this: &Locked){ this.Value = 9; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local locked: Locked = Locked(3);
     locked.Value = 7;
@@ -986,11 +986,11 @@ class Container
 
     extension
     {
-        private fixed Hidden(this: &Container): integer(4) { return 0; }
+        private fixed Hidden: (this: &Container) integer(4){ return 0; }
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("narrower access right"), "{stderr}");
 }
@@ -1004,7 +1004,7 @@ class Broken
     public Value: integer(4) = true;
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(!stderr.is_empty(), "expected a diagnostic");
 }
@@ -1013,7 +1013,7 @@ fixed Main(): integer(4) { return 0; }",
 fn variable_length_arrays_cannot_be_initialized() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local count: integer(4) = 3;
     local values: [count] integer(4) = 0;
@@ -1030,12 +1030,12 @@ fixed Main(): integer(4)
 fn unsupported_calling_conventions_are_reported() {
     let stderr = check_source(
         "\
-fixed Run(value: integer(4); CallingConvention.FastCall): integer(4)
+fixed Run: (value: integer(4); CallingConvention.FastCall) integer(4)
 {
     return value;
 }
 
-fixed Main(): integer(4) { return Run(1); }",
+fixed Main: () integer(4){ return Run(1); }",
     );
     assert!(
         stderr.contains("calling convention is not supported"),
@@ -1053,11 +1053,11 @@ structure Point
 
     extension
     {
-        public fixed Read(this: Point): integer(4) { return this.X; }
+        public fixed Read: (this: Point) integer(4){ return this.X; }
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("must be by-reference"), "{stderr}");
 }
@@ -1071,7 +1071,7 @@ aligned(16) class Boxed
     public Value: integer(4);
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("only allowed on structure"), "{stderr}");
 }
@@ -1086,7 +1086,7 @@ class Animal
 
     extension
     {
-        public fixed Construct(this: Animal, value: integer(4)) { this.Visible = value; }
+        public operate construct: (this: Animal, value: integer(4)){ this.Visible = value; }
     }
 }
 
@@ -1094,12 +1094,12 @@ class Cat: Animal
 {
     extension
     {
-        public fixed Construct(this: Cat, value: integer(4)) { base.Construct(value); }
-        public fixed Peek(this: Cat): integer(4) { return this.Visible; }
+        public operate construct: (this: Cat, value: integer(4)){ base.Construct(value); }
+        public fixed Peek: (this: Cat) integer(4){ return this.Visible; }
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("'Visible' is not accessible"), "{stderr}");
 }
@@ -1112,13 +1112,13 @@ class Animal
 {
     extension
     {
-        protected scoped(Speak) fixed Hidden(this: Animal): integer(4) { return 3; }
-        public fixed Other(this: Animal): integer(4) { return this.Hidden(); }
-        public virtual fixed Speak(this: Animal): integer(4) { return 0; }
+        protected scoped(Speak) fixed Hidden: (this: Animal) integer(4){ return 3; }
+        public fixed Other: (this: Animal) integer(4){ return this.Hidden(); }
+        public virtual fixed Speak: (this: Animal) integer(4){ return 0; }
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("'Hidden' is not accessible"), "{stderr}");
 }
@@ -1138,7 +1138,7 @@ fn top_level_compile_time_variables_cross_files() {
     std::fs::write(&first, "#{ local seed: integer(4) = 7; }").expect("write first");
     std::fs::write(
         &second,
-        "#if seed > 3\n{\n    fixed Value: integer(4) = 41;\n}\nelse\n{\n    fixed Value: integer(4) = 99;\n}\n\nfixed Main(): integer(4)\n{\n    return Value + seed;\n}",
+        "#if seed > 3\n{\n    fixed Value: integer(4) = 41;\n}\nelse\n{\n    fixed Value: integer(4) = 99;\n}\n\nfixed Main: () integer(4)\n{\n    return Value + seed;\n}",
     )
     .expect("write second");
     let output = ai_nsc()
@@ -1171,7 +1171,7 @@ fn verbatim_functions_are_not_optimized() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n@{\n    local sum: integer(4) = 1 + 2;\n    return sum;\n}",
+        "fixed Main: () integer(4)\n@{\n    local sum: integer(4) = 1 + 2;\n    return sum;\n}",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -1191,7 +1191,7 @@ fn verbatim_functions_are_not_optimized() {
 fn verbatim_forbids_compile_time_evaluation() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 @{
     local value: integer(4) = #(1 + 2);
     return 0;
@@ -1211,11 +1211,11 @@ structure Wrap
 {
     extension
     {
-        public fixed Echo<T>(this: &Wrap, value: T): T { return value; }
+        public fixed Echo<T>: (this: &Wrap, value: T) T{ return value; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local wrap: Wrap;
     return wrap.Echo(5);
@@ -1239,7 +1239,7 @@ structure Num
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(stderr.contains("'Value' is not accessible"), "{stderr}");
 }
@@ -1257,7 +1257,7 @@ fn compile_time_expressions_are_folded_in_ir() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    return #(2 + 3);\n}",
+        "fixed Main: () integer(4)\n{\n    return #(2 + 3);\n}",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -1279,7 +1279,7 @@ fn compile_time_expressions_are_folded_in_ir() {
 fn nolaa_arguments_must_be_trackable_heap_objects() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 1;
     local address: &integer(4) = &value;
@@ -1303,7 +1303,7 @@ fn compile_time_only_blocks_leave_no_run_time_code() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    #{\n        local value: integer(4) = 2 + 3;\n        local other: integer(4) = value * 2;\n        Compiler.LogNote(\"compile-time only\");\n    }\n    return 0;\n}",
+        "fixed Main: () integer(4)\n{\n    #{\n        local value: integer(4) = 2 + 3;\n        local other: integer(4) = value * 2;\n        Compiler.LogNote(\"compile-time only\");\n    }\n    return 0;\n}",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -1344,7 +1344,7 @@ fn emit_obj_supports_aarch64_cross_compilation() {
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let path = directory.join("program.ns");
     let object = directory.join("program.o");
-    std::fs::write(&path, "fixed Main(): integer(4)\n{\n    return 42;\n}").expect("write");
+    std::fs::write(&path, "fixed Main: () integer(4)\n{\n    return 42;\n}").expect("write");
     let output = ai_nsc()
         .args([
             "emit-obj",
@@ -1378,7 +1378,7 @@ fn cross_target_linking_is_rejected_with_a_clear_message() {
     ));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let path = directory.join("program.ns");
-    std::fs::write(&path, "fixed Main(): integer(4)\n{\n    return 0;\n}").expect("write");
+    std::fs::write(&path, "fixed Main: () integer(4)\n{\n    return 0;\n}").expect("write");
     let output = ai_nsc()
         .args([
             "run",
@@ -1406,7 +1406,7 @@ fn emit_obj_supports_riscv64_cross_compilation() {
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let path = directory.join("program.ns");
     let object = directory.join("program.o");
-    std::fs::write(&path, "fixed Main(): integer(4)\n{\n    return 7;\n}").expect("write");
+    std::fs::write(&path, "fixed Main: () integer(4)\n{\n    return 7;\n}").expect("write");
     let output = ai_nsc()
         .args([
             "emit-obj",
@@ -1438,7 +1438,7 @@ fn unsupported_target_architectures_are_diagnosed() {
     ));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let path = directory.join("program.ns");
-    std::fs::write(&path, "fixed Main(): integer(4)\n{\n    return 0;\n}").expect("write");
+    std::fs::write(&path, "fixed Main: () integer(4)\n{\n    return 0;\n}").expect("write");
     let output = ai_nsc()
         .args([
             "emit-obj",
@@ -1469,7 +1469,7 @@ fn compile_time_block_side_effects_warn() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Helper(): integer(4)\n{\n    return 1;\n}\n\nfixed Main(): integer(4)\n{\n    #{\n        local result: integer(4) = Helper();\n    }\n    return 0;\n}",
+        "fixed Helper: () integer(4)\n{\n    return 1;\n}\n\nfixed Main: () integer(4)\n{\n    #{\n        local result: integer(4) = Helper();\n    }\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -1501,7 +1501,7 @@ fn early_dispose_with_a_still_reachable_alias_warns() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "local saved: Token;\n\nstructure Token\n{\n    public Value: integer(4);\n}\n\nfixed Main(): integer(4)\n{\n    heap shared: Token = Token();\n    shared.Value = 1;\n    saved = shared;\n    dispose shared;\n    return 0;\n}",
+        "local saved: Token;\n\nstructure Token\n{\n    public Value: integer(4);\n}\n\nfixed Main: () integer(4)\n{\n    heap shared: Token = Token();\n    shared.Value = 1;\n    saved = shared;\n    dispose shared;\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -1520,13 +1520,13 @@ fn array_target_bindings_must_be_cardinal() {
         "\
 extension for array(length: integer(4)) T
 {
-    public fixed Size(this: &[length] T): cardinal(4)
+    public fixed Size: (this: &[length] T) cardinal(4)
     {
         return (length as cardinal(4));
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values: [3] integer(4);
     return (values.Size() as integer(4));
@@ -1551,7 +1551,7 @@ fn external_linkable_declarations_use_the_decoded_symbol() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "linkable(\"abs\") Absolute: function(value: integer(4)) integer(4);\n\nfixed Main(): integer(4)\n{\n    return Absolute(-1);\n}",
+        "linkable(\"abs\") Absolute: function(value: integer(4)) integer(4);\n\nfixed Main: () integer(4)\n{\n    return Absolute(-1);\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -1577,7 +1577,7 @@ fixed Base: integer(4) = 7;
 
 accessor ReadBase: integer(4) => Base;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     ReadBase = 3;
     return ReadBase;
@@ -1599,7 +1599,7 @@ fn linkable_calls_abandon_nolaa_analysis_with_a_never_disposed_warning() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "linkable(\"consume\") Consume: function(value: Token);\n\nclass Token\n{\n    public Value: integer(4);\n}\n\nfixed Main(): integer(4)\n{\n    heap token: Token = Token();\n    token.Value = 1;\n    Consume(token);\n    return 0;\n}",
+        "linkable(\"consume\") Consume: function(value: Token);\n\nclass Token\n{\n    public Value: integer(4);\n}\n\nfixed Main: () integer(4)\n{\n    heap token: Token = Token();\n    token.Value = 1;\n    Consume(token);\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -1619,7 +1619,7 @@ fn linkable_calls_abandon_nolaa_analysis_with_a_never_disposed_warning() {
 fn compile_time_code_may_not_read_runtime_locals() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local runtime: integer(4) = 3;
     #{
@@ -1640,7 +1640,7 @@ fn constants_must_not_be_initialized_with_uninitialized() {
         "\
 fixed Value: integer(4) = uninitialized;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -1664,7 +1664,7 @@ fn compile_time_expression_function_calls_are_folded_in_ir() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Double(value: integer(4)): integer(4)\n{\n    return value * 2;\n}\n\nfixed Main(): integer(4)\n{\n    return #(Double(3));\n}",
+        "fixed Double: (value: integer(4)) integer(4)\n{\n    return value * 2;\n}\n\nfixed Main: () integer(4)\n{\n    return #(Double(3));\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -1710,12 +1710,12 @@ class Box
 
     extension
     {
-        public fixed Construct(this: &Box, value: integer(4)) { this.Value = value; }
-        public fixed Get(this: &Box): integer(4) { return this.Value; }
+        public operate construct: (this: &Box, value: integer(4)){ this.Value = value; }
+        public fixed Get: (this: &Box) integer(4){ return this.Value; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap box: Box = Box(40);
     return box.Get() + 2;
@@ -1763,7 +1763,7 @@ fn i686_target_handles_traps() {
     std::fs::write(
         &source_path,
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local code: integer(4) = 42;
@@ -1834,12 +1834,12 @@ class Box
 
     extension
     {
-        public fixed Construct(this: &Box, value: integer(4)) { this.Value = value; }
-        public fixed Get(this: &Box): integer(4) { return this.Value; }
+        public operate construct: (this: &Box, value: integer(4)){ this.Value = value; }
+        public fixed Get: (this: &Box) integer(4){ return this.Value; }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap box: Box = Box(40);
     return box.Get() + 2;
@@ -1877,7 +1877,7 @@ fixed Main(): integer(4)
 fn no_optimize_markers_are_rejected_in_compile_time_code() {
     let nested = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 @{
     @{
     }
@@ -1890,7 +1890,7 @@ fixed Main(): integer(4)
     );
     let in_compile_time = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local x: integer(4) = 0;
     #{
@@ -1925,7 +1925,7 @@ structure Holder
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         missing_and.contains("value-type accessor 'this' must carry '&'"),
@@ -1947,7 +1947,7 @@ class Holder
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         extra_and.contains("reference-type accessor 'this' must not carry '&'"),
@@ -1968,7 +1968,7 @@ class Holder
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         missing_this.contains("must declare 'this'"),
@@ -1979,21 +1979,21 @@ fixed Main(): integer(4) { return 0; }",
 #[test]
 fn compiler_api_is_restricted_to_compile_time_contexts() {
     let sizeof_direct = check_source(
-        "fixed Main(): integer(4)\n{\n    local size: cardinal(8) = Type.SizeOf<integer(4)>();\n    return (size as integer(4));\n}",
+        "fixed Main: () integer(4)\n{\n    local size: cardinal(8) = Type.SizeOf<integer(4)>();\n    return (size as integer(4));\n}",
     );
     assert!(
         sizeof_direct.contains("through '#(...)' or '#if'"),
         "{sizeof_direct}"
     );
     let platform_direct = check_source(
-        "fixed Main(): integer(4)\n{\n    if (Environment.Current.PlatformIs(\"Linux\")) { return 1; }\n    return 0;\n}",
+        "fixed Main: () integer(4)\n{\n    if (Environment.Current.PlatformIs(\"Linux\")) { return 1; }\n    return 0;\n}",
     );
     assert!(
         platform_direct.contains("environment queries must be evaluated at compile time"),
         "{platform_direct}"
     );
     let compiler_direct = check_source(
-        "fixed Main(): integer(4)\n{\n    Compiler.LogNote(\"runtime\");\n    return 0;\n}",
+        "fixed Main: () integer(4)\n{\n    Compiler.LogNote(\"runtime\");\n    return 0;\n}",
     );
     assert!(
         compiler_direct.contains("through '#(...)' or '#if'"),
@@ -2018,7 +2018,7 @@ fn i686_type_sizeof_returns_a_64_bit_value() {
     let source_path = directory.join("program.ns");
     std::fs::write(
         &source_path,
-        "fixed Main(): integer(4)\n{\n    local size: cardinal(8) = #(Type.SizeOf<integer(4)>());\n    return (size as integer(4));\n}",
+        "fixed Main: () integer(4)\n{\n    local size: cardinal(8) = #(Type.SizeOf<integer(4)>());\n    return (size as integer(4));\n}",
     )
     .expect("write");
     let executable = directory.join("program");
@@ -2055,7 +2055,7 @@ fn source_files_must_have_the_ns_extension() {
     ));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let path = directory.join("program.txt");
-    std::fs::write(&path, "fixed Main(): integer(4)\n{\n    return 0;\n}").expect("write");
+    std::fs::write(&path, "fixed Main: () integer(4)\n{\n    return 0;\n}").expect("write");
     let output = ai_nsc()
         .args(["check", path.to_str().expect("utf-8 path")])
         .output()
@@ -2070,12 +2070,12 @@ fn source_files_must_have_the_ns_extension() {
 fn wildcard_functions_validate_only_the_fixed_prefix() {
     let too_many = check_source(
         "\
-fixed Need(value: integer(4)): integer(4)
+fixed Need: (value: integer(4)) integer(4)
 {
     return value;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Need(1, 2);
 }",
@@ -2083,12 +2083,12 @@ fixed Main(): integer(4)
     assert!(too_many.contains("too many arguments"), "{too_many}");
     let missing = check_source(
         "\
-fixed Need(first: integer(4), wildcard): integer(4)
+fixed Need: (first: integer(4), wildcard) integer(4)
 {
     return first;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Need();
 }",
@@ -2096,12 +2096,12 @@ fixed Main(): integer(4)
     assert!(missing.contains("missing argument"), "{missing}");
     let wrong_prefix = check_source(
         "\
-fixed Need(first: integer(4), wildcard): integer(4)
+fixed Need: (first: integer(4), wildcard) integer(4)
 {
     return first;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Need(\"not an integer\");
 }",
@@ -2111,7 +2111,7 @@ fixed Main(): integer(4)
         "\
 linkable(\"printf\") PrintFormat(wildcard);
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     PrintFormat(\"HelloWorld\\n\");
     return 0;
@@ -2125,7 +2125,7 @@ fixed Main(): integer(4)
 fn for_range_expression_types_must_be_consistent() {
     let mismatch = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local x: integer(4) = 3;
     for 1..\"text\"
@@ -2143,7 +2143,7 @@ fixed Main(): integer(4)
     // Mixed integer/cardinal non-literal range expressions are also rejected.
     let mixed = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local x: integer(4) = 3;
     local y: cardinal(4) = 4;
@@ -2186,8 +2186,7 @@ structure Vector3
 
     extension
     {
-        public fixed Construct(this: &Vector3, x: float(4), y: float(4), z: float(4))
-        {
+        public operate construct: (this: &Vector3, x: float(4), y: float(4), z: float(4)){
             this.X = x;
             this.Y = y;
             this.Z = z;
@@ -2195,7 +2194,7 @@ structure Vector3
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local o = Vector3(0, 0, 0);
     local p = Vector3(0, 0, 0);
@@ -2251,12 +2250,12 @@ structure V
 
     extension
     {
-        public fixed Construct(this: &V, x: integer(4)) { this.X = x; }
+        public operate construct: (this: &V, x: integer(4)){ this.X = x; }
         operator +(a: &V, b: &V): V { return V(a.X + b.X); }
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return V(1) + V(2) + 3;
 }",
@@ -2280,7 +2279,7 @@ linkable(\"printf\") PrintFormat(wildcard; CDeclaration);
     PrintFormat(\"compile-time text\\n\\0\");
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -2301,7 +2300,7 @@ fn cross_target_compile_time_external_calls_are_diagnosed() {
     let path = directory.join("main.ns");
     std::fs::write(
         &path,
-        "linkable(\"printf\") PrintFormat(wildcard; CDeclaration);\n\n#{\n    PrintFormat(\"x\\0\");\n}\n\nfixed Main(): integer(4)\n{\n    return 0;\n}",
+        "linkable(\"printf\") PrintFormat(wildcard; CDeclaration);\n\n#{\n    PrintFormat(\"x\\0\");\n}\n\nfixed Main: () integer(4)\n{\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -2325,7 +2324,7 @@ fn cross_target_compile_time_external_calls_are_diagnosed() {
 fn compile_time_blocks_may_call_ordinary_functions_as_statements() {
     let stderr = check_source_ok(
         "\
-fixed Helper(): integer(4)
+fixed Helper: () integer(4)
 {
     return 40 + 2;
 }
@@ -2336,7 +2335,7 @@ fixed Helper(): integer(4)
     local ignored: integer(4) = 1;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -2355,7 +2354,7 @@ fn compile_time_errors_stop_compile_time_execution() {
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -2388,7 +2387,7 @@ fn uefi_x86_64_builds_a_bootable_application() {
     ));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let path = directory.join("program.ns");
-    std::fs::write(&path, "fixed Main(): integer(4)\n{\n    return 42;\n}").expect("write");
+    std::fs::write(&path, "fixed Main: () integer(4)\n{\n    return 42;\n}").expect("write");
     let executable = directory.join("program.efi");
     let output = ai_nsc()
         .env("AINSC_UEFI_TEST_EXIT", "1")
@@ -2475,7 +2474,7 @@ fn uefi_has_no_platform_default_allocator() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    heap value: integer(4) = 1;\n    return value;\n}",
+        "fixed Main: () integer(4)\n{\n    heap value: integer(4) = 1;\n    return value;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -2499,7 +2498,7 @@ fn uefi_has_no_platform_default_allocator() {
 fn explicit_range_direction_rejects_contradictory_steps() {
     let ascending = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     for index in 1..-2..<5
     {
@@ -2513,7 +2512,7 @@ fixed Main(): integer(4)
     );
     let descending = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     for index in 5..2..>1
     {
@@ -2592,7 +2591,7 @@ fn top_level_compile_time_expression_statements_are_accepted() {
 {
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #(3 * 4);
     return 0;
@@ -2605,7 +2604,7 @@ fixed Main(): integer(4)
 fn legacy_cast_syntax_is_rejected() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return Cast<integer(4)>(1);
 }",
@@ -2624,7 +2623,7 @@ local class: integer(4) = 1;
 
 class MyClass { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -2634,7 +2633,7 @@ fixed Main(): integer(4)
         "\
 @class integer { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 1;
     return value;
@@ -2666,7 +2665,7 @@ else
     #{ Compiler.LogError(\"non-windows target\"); }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -2697,7 +2696,7 @@ else
     #{ Compiler.LogError(\"named target\"); }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -2742,7 +2741,7 @@ extension for array(length: cardinal(4)) T
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local values: [4] integer(4) = { 1, 2, 3, 4 };
     if (values == values)
@@ -2762,7 +2761,7 @@ fixed Main(): integer(4)
 fn runtime_assignment_to_a_compile_time_block_variable_is_rejected() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #{ local value: integer(4) = 1; }
     value = 2;
@@ -2788,7 +2787,7 @@ fn no_optimize_expressions_are_not_constant_folded() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    local x: integer(4) = @(1 + 2);\n    local @y: integer(4) = 3;\n    return x + y;\n}",
+        "fixed Main: () integer(4)\n{\n    local x: integer(4) = @(1 + 2);\n    local @y: integer(4) = 3;\n    return x + y;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -2824,7 +2823,7 @@ fn no_optimize_markers_reject_surrounding_whitespace() {
         "\
 @ class MyClass { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local x: @ integer(4) = @ (1 + 2);
     return x;
@@ -2852,7 +2851,7 @@ fn nolaa_double_dispose_through_an_alias_warns() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "class Token { public Value: integer(4); }\n\nfixed Main(): integer(4)\n{\n    heap token: Token = Token();\n    local alias: Token = token;\n    dispose alias;\n    dispose token;\n    return 0;\n}",
+        "class Token { public Value: integer(4); }\n\nfixed Main: () integer(4)\n{\n    heap token: Token = Token();\n    local alias: Token = token;\n    dispose alias;\n    dispose token;\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -2878,7 +2877,7 @@ fn nolaa_use_after_dispose_through_an_alias_warns() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "class Token { public Value: integer(4); }\n\nfixed Main(): integer(4)\n{\n    heap token: Token = Token();\n    local alias: Token = token;\n    dispose alias;\n    return token.Value;\n}",
+        "class Token { public Value: integer(4); }\n\nfixed Main: () integer(4)\n{\n    heap token: Token = Token();\n    local alias: Token = token;\n    dispose alias;\n    return token.Value;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -2895,7 +2894,7 @@ fn nolaa_use_after_dispose_through_an_alias_warns() {
 fn nested_variable_length_arrays_cannot_have_initializers() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local columns: cardinal(4) = 2;
     local matrix: [2, columns] integer(4) = { 1, 2, 3, 4 };
@@ -2914,7 +2913,7 @@ fn no_optimize_constants_reject_marked_initializers() {
         "\
 fixed @constant: integer(4) = @(1 + 2);
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return constant;
 }",
@@ -2929,7 +2928,7 @@ fixed Main(): integer(4)
 fn no_optimize_locals_forbid_compile_time_evaluation() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local @value: integer(4) = #(1 + 2);
     return value;
@@ -2945,7 +2944,7 @@ fixed Main(): integer(4)
 fn local_no_optimize_marker_applies_to_all_items_only_after_local() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: integer(4) = 1, @second: integer(4) = 2;
     return first + second;
@@ -2967,7 +2966,7 @@ fn nolaa_reports_escaped_units_as_never_disposed() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "local saved: Token;\n\nclass Token\n{\n    public Value: integer(4);\n}\n\nfixed Main(): integer(4)\n{\n    heap token: Token = Token();\n    saved = token;\n    return 0;\n}",
+        "local saved: Token;\n\nclass Token\n{\n    public Value: integer(4);\n}\n\nfixed Main: () integer(4)\n{\n    heap token: Token = Token();\n    saved = token;\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -2991,7 +2990,7 @@ class Token { public Value: integer(4); }
 
 #{ heap token: Token = Token(); token.Value = 1; }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3005,7 +3004,7 @@ fn compile_time_heap_units_do_not_enter_runtime() {
         "\
 #{ heap number: integer(4) = 1; }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return number;
 }",
@@ -3022,7 +3021,7 @@ while true { }
 for i: integer(4) in 0..5 { }
 1 + 2;
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3045,7 +3044,7 @@ module M
     while true { }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3060,12 +3059,12 @@ fixed Main(): integer(4)
 fn trailing_commas_are_rejected_in_parameters_and_arguments() {
     let parameter = check_source(
         "\
-fixed F(a: integer(4),): integer(4)
+fixed F: (a: integer(4),) integer(4)
 {
     return a;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3076,12 +3075,12 @@ fixed Main(): integer(4)
     );
     let argument = check_source(
         "\
-fixed F(a: integer(4)): integer(4)
+fixed F: (a: integer(4)) integer(4)
 {
     return a;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return F(1,);
 }",
@@ -3096,10 +3095,10 @@ fixed Main(): integer(4)
 fn draft_1_153_overload_and_monomorphization_rules_are_enforced() {
     let contract_only = check_source(
         "\
-fixed F(value: integer(4)): integer(4) { return value; }
-fixed F(#value: integer(4)): integer(4) { return value; }
+fixed F: (value: integer(4)) integer(4){ return value; }
+fixed F: (#value: integer(4)) integer(4){ return value; }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return F(1);
 }",
@@ -3110,10 +3109,10 @@ fixed Main(): integer(4)
     );
     let by_ref = check_source(
         "\
-fixed F(value: integer(4)): integer(4) { return value; }
-fixed F(value: &integer(4)): integer(4) { return value; }
+fixed F: (value: integer(4)) integer(4){ return value; }
+fixed F: (value: &integer(4)) integer(4){ return value; }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return F(1);
 }",
@@ -3124,9 +3123,9 @@ fixed Main(): integer(4)
     );
     let base = check_source(
         "\
-fixed F(value: integer(4)): integer(4) { return value; }
+fixed F: (value: integer(4)) integer(4){ return value; }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return (1 + 2)<integer(4)>(1);
 }",
@@ -3141,10 +3140,10 @@ fixed Main(): integer(4)
 fn repeated_modifiers_are_rejected() {
     let stderr = check_source(
         "\
-class Animal { public fixed Speak() { } }
+class Animal { public fixed Speak: (){ } }
 class Dog : Animal { }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3152,13 +3151,12 @@ fixed Main(): integer(4)
     assert!(!stderr.contains("must not repeat"), "{stderr}");
     let repeated = check_source(
         "\
-class Animal { public fixed Speak() { } }
+class Animal { public fixed Speak: (){ } }
 
-protected scoped(Animal) scoped(Animal) fixed Visible()
-{
+protected scoped(Animal) scoped(Animal) fixed Visible: (){
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3175,7 +3173,7 @@ fn environment_queries_report_host_and_target_facts() {
     #{ Compiler.LogError(\"current linux\"); }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3188,7 +3186,7 @@ fixed Main(): integer(4)
     #{ Compiler.LogError(\"host x86_64\"); }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3205,7 +3203,7 @@ else
     #{ Compiler.LogError(\"not windows\"); }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3229,7 +3227,7 @@ fixed Main(): integer(4)
     #{ Compiler.LogError(\"arm64 target\"); }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3252,7 +3250,7 @@ fixed Main(): integer(4)
 fn platform_namespace_is_not_part_of_draft_1_153() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local linux: boolean = #(Platform.Is(\"Linux\"));
     return 0;
@@ -3265,7 +3263,7 @@ fixed Main(): integer(4)
 fn inline_assembly_diagnostics() {
     let inout = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 1;
     assembly { mov @[value:inout], 0 }
@@ -3278,7 +3276,7 @@ fixed Main(): integer(4)
     );
     let out_target = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     assembly { mov @[1:out], 0 }
     return 0;
@@ -3287,7 +3285,7 @@ fixed Main(): integer(4)
     assert!(out_target.contains("not assignable"), "{out_target}");
     let duplicate = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 1;
     assembly with clobber(\"memory\", \"memory\") { mov @[value:out], 0 }
@@ -3298,7 +3296,7 @@ fixed Main(): integer(4)
     let top_level = check_source(
         "\
 assembly { }
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         top_level.contains("only allowed inside function bodies"),
@@ -3306,7 +3304,7 @@ fixed Main(): integer(4) { return 0; }",
     );
     let compile_time = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     #{ assembly { } }
     return 0;
@@ -3331,7 +3329,7 @@ fn inline_assembly_escapes_emit_ir() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    assembly\n    {\n        # @@\n    }\n    return 0;\n}",
+        "fixed Main: () integer(4)\n{\n    assembly\n    {\n        # @@\n    }\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -3355,7 +3353,7 @@ fn environment_value_queries_are_compile_time_constants() {
     #{ Compiler.LogError(\"linux kind\"); }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(platform.contains("linux kind"), "{platform}");
     let architecture = check_source(
@@ -3365,7 +3363,7 @@ fixed Main(): integer(4) { return 0; }",
     #{ Compiler.LogError(\"x86_64 kind\"); }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(architecture.contains("x86_64 kind"), "{architecture}");
     let kind = check_source(
@@ -3375,7 +3373,7 @@ fixed Main(): integer(4) { return 0; }",
     #{ Compiler.LogError(\"target kind\"); }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(kind.contains("target kind"), "{kind}");
     let other_name = check_source(
@@ -3389,7 +3387,7 @@ else
     #{ Compiler.LogError(\"other unnamed\"); }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(other_name.contains("other unnamed"), "{other_name}");
 }
@@ -3407,7 +3405,7 @@ fn inline_assembly_emits_objects_for_supported_architectures() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    assembly { nop }\n    return 0;\n}",
+        "fixed Main: () integer(4)\n{\n    assembly { nop }\n    return 0;\n}",
     )
     .expect("write");
     for target in [
@@ -3437,7 +3435,7 @@ fn inline_assembly_emits_objects_for_supported_architectures() {
 fn inline_assembly_text_is_validated_during_check() {
     let stderr = check_source(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     assembly
     {
@@ -3452,7 +3450,7 @@ fixed Main(): integer(4)
     );
     let valid = check_source_ok(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local value: integer(4) = 1;
     assembly
@@ -3478,7 +3476,7 @@ fn unannotated_assembly_is_a_memory_and_flag_barrier() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    assembly { nop }\n    return 0;\n}",
+        "fixed Main: () integer(4)\n{\n    assembly { nop }\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -3509,12 +3507,12 @@ fn unannotated_assembly_is_a_memory_and_flag_barrier() {
 fn function_type_contracts_participate_in_equality() {
     let mismatch = check_source(
         "\
-fixed Plain(value: integer(4)): integer(4)
+fixed Plain: (value: integer(4)) integer(4)
 {
     return value;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local plain: function(integer(4)) integer(4) = Plain;
     local compile_time: function(#integer(4)) integer(4) = plain;
@@ -3527,7 +3525,7 @@ fixed Main(): integer(4)
     );
     let same = check_source_ok(
         "\
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local first: function(#integer(4)) integer(4);
     local second: function(#integer(4)) integer(4) = first;
@@ -3543,7 +3541,7 @@ fn nolaa_tracks_pointer_aliases() {
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local p: &Token = &token;
@@ -3556,7 +3554,7 @@ fixed Main(): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local p: &Token = &token;
@@ -3570,7 +3568,7 @@ fixed Main(): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local p: &Token;
     {
@@ -3592,7 +3590,7 @@ fn nolaa_merges_dispose_state_across_branches() {
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(flag: boolean): integer(4)
+fixed Main: (flag: boolean) integer(4)
 {
     heap token: Token = Token();
     if (flag)
@@ -3607,7 +3605,7 @@ fixed Main(flag: boolean): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(flag: boolean): integer(4)
+fixed Main: (flag: boolean) integer(4)
 {
     heap token: Token = Token();
     if (flag)
@@ -3626,7 +3624,7 @@ fixed Main(flag: boolean): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(flag: boolean): integer(4)
+fixed Main: (flag: boolean) integer(4)
 {
     heap token: Token = Token();
     match flag
@@ -3646,7 +3644,7 @@ fn nolaa_disposes_pointer_member_field_aliases() {
 class Token { public Value: integer(4); }
 class Holder { public Target: &Token; }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     token.Value = 9;
@@ -3667,7 +3665,7 @@ fn nolaa_tracks_container_element_aliases() {
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local bucket: [2] Token = { Token(), Token() };
@@ -3680,7 +3678,7 @@ fixed Main(): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local bucket: [2] Token = { Token(), Token() };
@@ -3698,7 +3696,7 @@ fn nolaa_tracks_direct_aliases() {
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local alias: Token = token;
@@ -3711,7 +3709,7 @@ fixed Main(): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local alias: Token = token;
@@ -3729,13 +3727,13 @@ fn nolaa_supports_interprocedural_parameter_disposal() {
         "\
 class Token { public Value: integer(4); }
 
-fixed Release(token: Token): integer(4)
+fixed Release: (token: Token) integer(4)
 {
     dispose token;
     return 0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     Release(token);
@@ -3747,13 +3745,13 @@ fixed Main(): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Release(token: Token): integer(4)
+fixed Release: (token: Token) integer(4)
 {
     dispose token;
     return 0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local token: Token = Token();
     Release(token);
@@ -3768,13 +3766,13 @@ fixed Main(): integer(4)
         "\
 class Token { public Value: integer(4); }
 
-fixed Release(token: Token): integer(4)
+fixed Release: (token: Token) integer(4)
 {
     dispose token;
     return 0;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     Release(token);
@@ -3795,7 +3793,7 @@ class Helper
 {
     extension
     {
-        public fixed Release(this: &Helper, token: Token): integer(4)
+        public fixed Release: (this: &Helper, token: Token) integer(4)
         {
             dispose token;
             return 0;
@@ -3803,7 +3801,7 @@ class Helper
     }
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local helper: Helper = Helper();
@@ -3827,7 +3825,7 @@ fn operand_assembly_pins_operands_and_clobbers_other_registers() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "fixed Main(): integer(4)\n{\n    local value: integer(4) = 1;\n    assembly { add @[value], 1 }\n    return value;\n}",
+        "fixed Main: () integer(4)\n{\n    local value: integer(4) = 1;\n    assembly { add @[value], 1 }\n    return value;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -3854,12 +3852,12 @@ fn nolaa_uses_read_only_parameter_summaries() {
         "\
 class Token { public Value: integer(4); }
 
-fixed Read(token: Token): integer(4)
+fixed Read: (token: Token) integer(4)
 {
     return token.Value;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local value: integer(4) = Read(token);
@@ -3872,12 +3870,11 @@ fixed Main(): integer(4)
 class Token { public Value: integer(4); }
 class Holder { public Target: Token; }
 
-fixed Store(token: Token, holder: Holder)
-{
+fixed Store: (token: Token, holder: Holder){
     holder.Target = token;
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap token: Token = Token();
     local holder: Holder = Holder();
@@ -3897,17 +3894,17 @@ fn environment_queries_require_statically_known_facts() {
         "\
 class Holder { public Facts: EnvironmentFacts; }
 
-fixed IsLinux(facts: EnvironmentFacts): boolean
+fixed IsLinux: (facts: EnvironmentFacts) boolean
 {
     return #(facts.PlatformIs(\"Linux\"));
 }
 
-fixed Test(holder: Holder): boolean
+fixed Test: (holder: Holder) boolean
 {
     return IsLinux(holder.Facts);
 }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local holder: Holder = Holder();
     if (Test(holder))
@@ -3947,7 +3944,7 @@ fn operand_assembly_emits_full_register_barriers_on_supported_architectures() {
         std::fs::write(
             &path,
             format!(
-                "fixed Main(): integer(4)\n{{\n    local value: integer(4) = 1;\n    assembly {{ {instruction} }}\n    return value;\n}}"
+                "fixed Main: () integer(4)\n{{\n    local value: integer(4) = 1;\n    assembly {{ {instruction} }}\n    return value;\n}}"
             ),
         )
         .expect("write");
@@ -3975,7 +3972,7 @@ fn uncaught_compile_time_throw_is_diagnosed() {
         "\
 #{ throw Exception(); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     return 0;
 }",
@@ -3994,7 +3991,7 @@ fn linkable_variable_without_initializer_is_an_external_global() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "linkable ExternalBuffer: &cardinal(1);\n\nfixed Main(): integer(4) { return 0; }",
+        "linkable ExternalBuffer: &cardinal(1);\n\nfixed Main: () integer(4) { return 0; }",
     )
     .expect("write");
     let output = ai_nsc()
@@ -4024,14 +4021,14 @@ class Counter
 
     extension
     {
-        public fixed Helper(value: integer(4)): integer(4)
+        public fixed Helper: (value: integer(4)) integer(4)
         {
             return value;
         }
     }
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         stderr.contains("must be a method or 'static fixed'"),
@@ -4047,15 +4044,14 @@ class Counter
 {
     extension
     {
-        public static fixed Bump(this: Counter)
-        {
+        public static fixed Bump: (this: Counter){
             this.Value = 1;
         }
     }
     public Value: integer(4);
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         stderr.contains("static fixed method must not exist"),
@@ -4072,8 +4068,7 @@ class Token
     public Value: integer(4);
     extension
     {
-        public fixed Construct(this: Token)
-        {
+        public operate construct: (this: Token){
             trap { throw 1; }
         }
     }
@@ -4083,7 +4078,7 @@ class Token
     heap token: Token = Token();
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         stderr.contains("uncaught exception in a compile-time 'Construct' body"),
@@ -4100,8 +4095,7 @@ class Token
     public Value: integer(4);
     extension
     {
-        public fixed Destruct(this: Token)
-        {
+        public operate destruct: (this: Token){
             trap { throw 1; }
         }
     }
@@ -4112,7 +4106,7 @@ class Token
     dispose token;
 }
 
-fixed Main(): integer(4) { return 0; }",
+fixed Main: () integer(4){ return 0; }",
     );
     assert!(
         stderr.contains("uncaught exception in a compile-time 'Destruct' body"),
@@ -4139,13 +4133,13 @@ class Token
     public Value: integer(4);
     extension
     {
-        public fixed Construct(this: Token) { destroyed = destroyed + 1; }
+        public operate construct: (this: Token){ destroyed = destroyed + 1; }
     }
 }
 
 #{ local destroyed: integer(4) = 0; heap token: Token = Token(); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     local runtime_token: Token = Token();
     return runtime_token.Value;
@@ -4184,13 +4178,13 @@ class Token
     public Value: integer(4);
     extension
     {
-        public fixed Destruct(this: Token) { destroyed = destroyed + 1; }
+        public operate destruct: (this: Token){ destroyed = destroyed + 1; }
     }
 }
 
 #{ local destroyed: integer(4) = 0; heap token: Token = Token(); }
 
-fixed Main(): integer(4)
+fixed Main: () integer(4)
 {
     heap runtime_token: Token = Token();
     dispose runtime_token;

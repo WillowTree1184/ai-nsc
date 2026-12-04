@@ -144,3 +144,11 @@ ignored on this branch because 1.1731 supersedes that baseline.
 `codegen_1173_audit` builds every parseable whole-program example with a single
 `fixed Main` and no elided bodies: **24 examples, 0 failures**. The 1.1731
 syntax examples compile end to end (though not all are executed by tests).
+
+## Test-source syntax migration (round 24)
+
+- All test source function definitions now use
+  `fixed Name: (params) Ret` / `operate construct/destruct: (params)`.
+- Legacy type spellings were migrated in round 23.
+- Remaining legacy spellings in tests: `operator`, `this: &T` parameters,
+  `#if { }` brace branches, `assembly with clobber`, local array shorthand.

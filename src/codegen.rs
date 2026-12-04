@@ -8019,6 +8019,152 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         self.convert(value, source_type, target_type)
     }
 
+    /// Builds a BID special value (NaN/Infinity) as an integer constant.
+    fn decimal_special_constant(
+        &mut self,
+        bytes: u8,
+        infinite: bool,
+        negative: bool,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let int_type = match bytes {
+            4 => self.context.i32_type(),
+            8 => self.context.i64_type(),
+            _ => self.context.i128_type(),
+        };
+        let mut high: u64 = if infinite {
+            0x7800_0000_0000_0000
+        } else {
+            0x7c00_0000_0000_0000
+        };
+        if negative {
+            high |= 0x8000_0000_0000_0000;
+        }
+        let value = match bytes {
+            4 => int_type.const_int(high >> 32, false),
+            8 => int_type.const_int(high, false),
+            _ => {
+                let shift = int_type.const_int(64, false);
+                int_type.const_int(high, false).const_shl(shift)
+            }
+        };
+        Ok(value.into())
+    }
+
+    /// Converts a binary float to decimal by scaling with 10^N and rounding to
+    /// nearest integer, then dividing by the same power of ten. N is bounded by
+    /// the target decimal precision (decimal128 uses 18 digits because the
+    /// intermediate coefficient must fit i64).
+    fn convert_float_to_decimal(
+        &mut self,
+        value: BasicValueEnum<'ctx>,
+        _from: u8,
+        to: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let f64_type = self.context.f64_type();
+        let source = value.into_float_value();
+        let source = if source.get_type() == f64_type {
+            source
+        } else {
+            self.builder
+                .build_float_ext(source, f64_type, "float_to_decimal64")
+                .map_err(|error| format!("cannot widen float: {error}"))?
+        };
+        let zero = f64_type.const_zero();
+        let is_nan = self
+            .builder
+            .build_float_compare(FloatPredicate::UNO, source, source, "decimal_nan")
+            .map_err(|error| format!("cannot test float: {error}"))?;
+        let positive_inf = self
+            .builder
+            .build_float_compare(
+                FloatPredicate::OEQ,
+                source,
+                f64_type.const_float(f64::INFINITY),
+                "decimal_inf",
+            )
+            .map_err(|error| format!("cannot test float: {error}"))?;
+        let negative_inf = self
+            .builder
+            .build_float_compare(
+                FloatPredicate::OEQ,
+                source,
+                f64_type.const_float(f64::NEG_INFINITY),
+                "decimal_neg_inf",
+            )
+            .map_err(|error| format!("cannot test float: {error}"))?;
+        let is_inf = self
+            .builder
+            .build_or(positive_inf, negative_inf, "decimal_inf_any")
+            .map_err(|error| format!("cannot combine float tests: {error}"))?;
+        let negative = self
+            .builder
+            .build_float_compare(FloatPredicate::OLT, source, zero, "decimal_negative")
+            .map_err(|error| format!("cannot test sign: {error}"))?;
+        let special = self
+            .builder
+            .build_or(is_nan, is_inf, "decimal_special")
+            .map_err(|error| format!("cannot combine float tests: {error}"))?;
+        let safe = self
+            .builder
+            .build_select(special, zero, source, "decimal_safe")
+            .map_err(|error| format!("cannot select float: {error}"))?
+            .into_float_value();
+        let digits: i64 = match to {
+            4 => 7,
+            8 => 16,
+            _ => 18,
+        };
+        let scale = 10f64.powi(digits as i32);
+        let scaled = self
+            .builder
+            .build_float_mul(safe, f64_type.const_float(scale), "decimal_scaled")
+            .map_err(|error| format!("cannot scale float: {error}"))?;
+        let half = self
+            .builder
+            .build_select(
+                negative,
+                f64_type.const_float(-0.5),
+                f64_type.const_float(0.5),
+                "decimal_half",
+            )
+            .map_err(|error| format!("cannot select rounding: {error}"))?
+            .into_float_value();
+        let rounded = self
+            .builder
+            .build_float_add(scaled, half, "decimal_rounded")
+            .map_err(|error| format!("cannot round float: {error}"))?;
+        let coefficient = self
+            .builder
+            .build_float_to_signed_int(rounded, self.context.i64_type(), "decimal_coefficient")
+            .map_err(|error| format!("cannot convert coefficient: {error}"))?;
+        let coefficient = self.gen_decimal_integer_from_value(to, coefficient)?;
+        let power = self.gen_decimal_integer_literal(to, 10i64.pow(digits as u32))?;
+        let normal = self.gen_decimal_binary(BinaryOp::Divide, coefficient, power, to)?;
+        let nan_value = self.decimal_special_constant(to, false, false)?;
+        let inf_value = self.decimal_special_constant(to, true, false)?;
+        let inf_value = self.gen_decimal_negate_conditional(inf_value, negative, to)?;
+        let special_value = self
+            .builder
+            .build_select(is_nan, nan_value, inf_value, "decimal_special_value")
+            .map_err(|error| format!("cannot select special decimal: {error}"))?;
+        self.builder
+            .build_select(special, special_value, normal, "decimal_converted")
+            .map_err(|error| format!("cannot select decimal: {error}"))
+    }
+
+    /// Applies decimal negation only when `condition` is true.
+    fn gen_decimal_negate_conditional(
+        &mut self,
+        value: BasicValueEnum<'ctx>,
+        condition: IntValue<'ctx>,
+        bytes: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let negated = self.gen_decimal_negate(bytes, value)?;
+        self.builder
+            .build_select(condition, negated, value, "decimal_signed")
+            .map_err(|error| format!("cannot select decimal sign: {error}"))
+    }
+
     /// Converts between decimal widths with libgcc BID conversion helpers.
     fn convert_decimal_width(
         &mut self,
@@ -8106,6 +8252,42 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                 .into())
         } else {
             Ok(converted.into())
+        }
+    }
+
+    /// Converts a runtime i64 coefficient to a BID decimal.
+    fn gen_decimal_integer_from_value(
+        &mut self,
+        bytes: u8,
+        value: IntValue<'ctx>,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let wide = if value.get_type().get_bit_width() < 64 {
+            self.builder
+                .build_int_s_extend(value, self.context.i64_type(), "decimal_i64")
+                .map_err(|error| format!("cannot widen coefficient: {error}"))?
+        } else if value.get_type().get_bit_width() > 64 {
+            self.builder
+                .build_int_truncate(value, self.context.i64_type(), "decimal_i64")
+                .map_err(|error| format!("cannot narrow coefficient: {error}"))?
+        } else {
+            value
+        };
+        let function = self.bid_function(
+            "__bid64_from_int64",
+            &[self.context.i64_type().into()],
+            self.context.i64_type().into(),
+        )?;
+        let converted = self
+            .builder
+            .build_call(function, &[wide.into()], "decimal_coefficient")
+            .map_err(|error| format!("cannot convert coefficient: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "coefficient conversion produced no value".to_string())?;
+        match bytes {
+            8 => Ok(converted),
+            4 => self.convert_decimal_width(converted, 8, 4),
+            _ => self.convert_decimal_width(converted, 8, 16),
         }
     }
 
@@ -8233,8 +8415,8 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             (Type::Decimal { bytes }, Type::Float { bytes: to_bytes }) => {
                 self.convert_decimal_to_float(value, *bytes, *to_bytes)
             }
-            (Type::Float { .. }, Type::Decimal { .. }) => {
-                Err("float-to-decimal conversions are not implemented yet".to_string())
+            (Type::Float { bytes }, Type::Decimal { bytes: to_bytes }) => {
+                self.convert_float_to_decimal(value, *bytes, *to_bytes)
             }
             (Type::Boolean, Type::Integer { .. }) => {
                 let from = value.into_int_value();

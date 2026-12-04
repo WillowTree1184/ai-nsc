@@ -6418,3 +6418,22 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 1);
 }
+
+#[test]
+fn draft_1173_float_to_decimal_conversions() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local f: float(8) = 1.5;
+    local d: decimal(16) = f as decimal(16);
+    if (d != 1.5) { return 0; }
+    local n: float(4) = -2.5;
+    local e: decimal(8) = n as decimal(8);
+    if (e != -2.5) { return 0; }
+    local nan: float(8) = float(8).NotANumber;
+    local dn: decimal(16) = nan as decimal(16);
+    if (dn is decimal.NotANumber) { return 1; }
+    return 0;
+}";
+    assert_eq!(run_program(source), 1);
+}

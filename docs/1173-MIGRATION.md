@@ -103,3 +103,17 @@ or fragments:
 The parser now handles decimal type spelling, optional basic-type widths,
 address-taken literal parameters (`&this`), targetless pointer parameters and a
 wider operator symbol set.
+
+## 1.1731 semantic audit (round 15)
+
+`sema_1173_audit` (ignored by default) checks every parseable whole-program
+example with `ai-nsc check`:
+
+- 30 whole-program examples with exactly one `fixed Main`;
+- 7 failures:
+  - `4379`: decimal BID types are not implemented yet (pending ABI work);
+  - `4614`, `4682`, `6861`, `6930`, `6993`, `7171`: draft demonstration bodies
+    that fall off a non-void `Main` without a return (not complete programs).
+- Width-elided float `is` targets (`float.NotANumber`) are now parsed.
+
+Next: implement decimal BID, then remove static fields, then re-run the audit.

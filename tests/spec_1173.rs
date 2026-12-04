@@ -82,3 +82,56 @@ fn every_1173_example_parses() {
     }
     assert!(failures.is_empty(), "{} parse failures", failures.len());
 }
+
+/// Semantic audit of Draft 1.1731 examples. Ignored while migration is in
+/// progress; run with `cargo test --test spec_1173 -- --ignored --nocapture`.
+#[test]
+#[ignore = "Draft 1.1731 semantic migration in progress"]
+fn sema_1173_audit() {
+    use std::process::Command;
+    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1731");
+    let examples = nova_examples(&spec);
+    const NON_PROGRAM_FRAGMENTS: &[usize] = &[1253, 5345, 8787, 9957];
+    let directory = std::env::temp_dir().join(format!("ainsc-1173-sema-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create temp dir");
+    let mut checked = 0usize;
+    let mut failures = Vec::new();
+    for (line, source) in &examples {
+        if NON_PROGRAM_FRAGMENTS.contains(line)
+            || !source.contains("fixed Main")
+            || source.matches("fixed Main").count() != 1
+            || source.contains("// ...")
+        {
+            continue;
+        }
+        let path = directory.join(format!("spec-{line}.ns"));
+        std::fs::write(&path, source).expect("write example");
+        let output = Command::new(env!("CARGO_BIN_EXE_ai-nsc"))
+            .args(["check", path.to_str().expect("utf-8 path")])
+            .output()
+            .expect("run ai-nsc");
+        checked += 1;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let first = stderr
+                .lines()
+                .find(|line| line.contains("error:"))
+                .unwrap_or("<no error line>")
+                .trim()
+                .to_string();
+            let message = first
+                .split_once("error: ")
+                .map_or(first.clone(), |(_, message)| message.to_string());
+            failures.push(format!("{line}: {message}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&directory);
+    eprintln!(
+        "Draft 1.1731 sema audit: {checked} examples, {} failures",
+        failures.len()
+    );
+    for failure in failures.iter().take(60) {
+        eprintln!("{failure}");
+    }
+    assert!(failures.is_empty(), "{} semantic failures", failures.len());
+}

@@ -2519,6 +2519,29 @@ impl<'a> Parser<'a> {
 
     /// Parses an `is` target (§4.8).
     pub(crate) fn parse_is_target(&mut self) -> Option<IsTarget> {
+        // Draft 1.173: width elision is allowed for float special targets:
+        // `float.NotANumber`/`decimal.NotANumber`.
+        if matches!(self.peek_kind(), TokenKind::Float | TokenKind::Decimal)
+            && self.peek_at(1) == TokenKind::Dot
+        {
+            let bytes = if self.peek_kind() == TokenKind::Float {
+                4
+            } else {
+                16
+            };
+            self.bump();
+            self.bump();
+            let member = self.peek();
+            if member.text(self.source) != "NotANumber" {
+                self.error_at(
+                    member.span,
+                    "the only float special 'is' target is float.NotANumber",
+                );
+                return None;
+            }
+            self.bump();
+            return Some(IsTarget::FloatSpecial { bytes });
+        }
         if self.peek_kind() == TokenKind::Float && self.peek_at(1) == TokenKind::LeftParen {
             self.bump();
             self.expect(TokenKind::LeftParen, "'(' after 'float'");

@@ -11,10 +11,10 @@ Status: **not merged to `main`**. This report describes the state of the
 | Draft | `local-spec/Draft 1.1731.md` |
 | Branch | `support/local-temp-version` |
 | Merge policy | do not merge to `main` before the draft is officially released |
-| Test count | 484 |
+| Test count | 487 |
 | `cargo fmt --check` | pass |
 | `cargo clippy --all-targets -- -D warnings` | 0 warnings |
-| `cargo test` | 484 passed, 0 failed, 3 ignored (Beta 1.1 spec baseline superseded) |
+| `cargo test` | 487 passed, 0 failed, 3 ignored (Beta 1.1 spec baseline superseded) |
 
 ## Spec example audits
 
@@ -61,7 +61,8 @@ programs:
 - `#if [ ... ]` / `else if` / `else`.
 - NOLAA: manual heap checking, Abandon/Bind/NoDemand, parameter modes,
   never-disposed and abandoned warnings.
-- `Terminate`; allocator failure via `IAllocator`/`DefaultAllocator`.
+- `Terminate` (including control-flow termination without a `return`);
+  allocator failure via `IAllocator`/`DefaultAllocator`.
 - Removal of static fields/value constants, interface value constants, and
   modules inside type/extension/interface bodies.
 - Address-taken literals have unique writable storage.

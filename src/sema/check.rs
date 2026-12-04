@@ -6171,6 +6171,21 @@ impl<'a> Sema<'a> {
         }
     }
 
+    /// A call to the built-in `Terminate` never resumes (§15.2), so it
+    /// terminates the current control-flow path even though it returns void.
+    fn expression_terminates(&self, node: NodeId) -> bool {
+        let NodeKind::Call(_) = self.node_kind(node) else {
+            return false;
+        };
+        let Some(Resolution::Function(index)) = self.result.resolutions[node as usize] else {
+            return false;
+        };
+        matches!(
+            self.result.functions[index as usize].body,
+            Some(crate::sema::FunctionBody::BuiltinTerminate)
+        )
+    }
+
     fn block_always_returns(&self, node: NodeId) -> bool {
         match self.node_kind(node) {
             NodeKind::Block(statements) => statements
@@ -6184,6 +6199,7 @@ impl<'a> Sema<'a> {
     fn statement_always_returns(&self, node: NodeId) -> bool {
         match self.node_kind(node) {
             NodeKind::Return(_) => true,
+            NodeKind::ExpressionStmt(expression) => self.expression_terminates(expression),
             // A bare block used as the last statement of a body/block.
             NodeKind::Block(_) | NodeKind::VerbatimBlock(_) => self.block_always_returns(node),
             NodeKind::If(statement) => {

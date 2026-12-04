@@ -1586,9 +1586,9 @@ fn array_pointer_casts_reference_the_same_storage() {
 fixed Main(): integer(4)
 {
     local values[3]: integer(4) = { 1, 2, 3 };
-    local p: pointer integer(4) = (values as pointer integer(4));
+    local p: &integer(4) = (values as &integer(4));
     p[0] = 42;
-    (p as array(3) integer(4))[1] = 7;
+    (p as [3] integer(4))[1] = 7;
     return values[0] + values[1] + p[2];
 }";
     assert_eq!(run_program(source), 52);
@@ -1611,7 +1611,7 @@ fn byte_escapes_are_raw_bytes() {
     let source = "\
 fixed Main(): integer(4)
 {
-    local bytes: array(2) cardinal(1) = \"\\xFF\\x41\";
+    local bytes: [2] cardinal(1) = \"\\xFF\\x41\";
     return (bytes[0] as integer(4)) + (bytes[1] as integer(4));
 }";
     // 0xFF + 0x41 = 320, truncated to the process exit code.
@@ -1624,10 +1624,10 @@ fn pointer_arithmetic_uses_the_pointee_size() {
 fixed Main(): integer(4)
 {
     local values[4]: integer(4) = { 10, 20, 30, 40 };
-    local first: pointer integer(4) = (values as pointer integer(4));
-    local second: pointer integer(4) = first + 1;
-    local third: pointer integer(4) = 1 + second;
-    local back: pointer integer(4) = third - 1;
+    local first: &integer(4) = (values as &integer(4));
+    local second: &integer(4) = first + 1;
+    local third: &integer(4) = 1 + second;
+    local back: &integer(4) = third - 1;
     local count: integer(8) = third - first;
     return (second[0] as integer(4))
         + (third[0] as integer(4))
@@ -1851,8 +1851,8 @@ fn nested_fixed_arrays_flatten_to_combined_dimensions() {
     let source = "\
 fixed Main(): integer(4)
 {
-    local matrix: array(2) array(3) integer(4);
-    local flat: array(2, 3) integer(4);
+    local matrix: [2] [3] integer(4);
+    local flat: [2, 3] integer(4);
     matrix[1][2] = 5;
     flat = matrix;
     matrix[0][1] = 4;
@@ -1938,7 +1938,7 @@ fn pointer_compound_assignment_scales_by_the_pointee_size() {
 fixed Main(): integer(4)
 {
     local values[4]: integer(4) = { 10, 20, 30, 40 };
-    local p: pointer integer(4) = (values as pointer integer(4));
+    local p: &integer(4) = (values as &integer(4));
     p += 2;
     p -= 1;
     return (p[0] as integer(4));
@@ -2009,7 +2009,7 @@ fn fixed_array_shapes_convert_explicitly() {
 fixed Main(): integer(4)
 {
     local words[2]: cardinal(4) = { 7, 0 };
-    local bytes: array(4) cardinal(2) = (words as array(4) cardinal(2));
+    local bytes: [4] cardinal(2) = (words as [4] cardinal(2));
     return (bytes[0] as integer(4)) + (bytes[1] as integer(4));
 }";
     assert_eq!(run_program(source), 7);
@@ -2022,7 +2022,7 @@ fixed Main(): integer(4)
 {
     #{
         local size: integer(4) = 3;
-        local values: array(size) integer(4);
+        local values: [size] integer(4);
         values[0] = 5;
         values[size - 1] = 2;
         return values[0] * 10 + values[size - 1];
@@ -2146,7 +2146,7 @@ fixed FirstByte(message[length: cardinal(4)]: cardinal(1)): integer(4)
 fixed Main(): integer(4)
 {
     local text[3]: cardinal(1) = { 97, 98, 99 };
-    return FirstByte((text as pointer cardinal(1)), 3);
+    return FirstByte((text as &cardinal(1)), 3);
 }";
     assert_eq!(run_program(source), 97);
 }
@@ -2554,7 +2554,7 @@ fixed Main(): integer(4)
 #[test]
 fn closures_capture_enclosing_variables_by_value() {
     let source = "\
-fixed MakeCounter(start: integer(4)): function() integer(4)
+fixed MakeCounter(start: integer(4)): () integer(4)
 {
     local counter: integer(4) = start;
     return () integer(4) => { counter += 1; return counter; };
@@ -2566,7 +2566,7 @@ fixed Main(): integer(4)
     local adder: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return value + limit; };
     local doubled: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return adder(value) * 2; };
 
-    local counter: function() integer(4) = MakeCounter(10);
+    local counter: () integer(4) = MakeCounter(10);
     local a: integer(4) = counter();
     local b: integer(4) = counter();
     return doubled(5) * 10 + a + b;
@@ -2621,18 +2621,18 @@ class Cell
     public Value: integer(4);
 }
 
-fixed Bump(location: pointer integer(4))
+fixed Bump(&location: integer(4))
 {
-    *location = *location + 1;
+    location = location + 1;
 }
 
 fixed Main(): integer(4)
 {
     local counter: integer(4) = 10;
-    local address: pointer integer(4) = &counter;
+    local address: &integer(4) = &counter;
     local score: integer(4) = 0;
     if (*address == 10) { score += 1; }
-    Bump(address);
+    Bump(counter);
     if (counter == 11) { score += 2; }
     heap cell: Cell = Cell();
     NOLAA.Abandon(cell);
@@ -2658,7 +2658,7 @@ fixed Apply(#value: integer(4)): integer(4)
 
 fixed Make(#count: integer(4)): integer(4)
 {
-    local buffer: array(count) integer(4);
+    local buffer: [count] integer(4);
     buffer[count - 1] = count;
     return buffer[count - 1];
 }
@@ -2742,20 +2742,20 @@ fn custom_allocator_serves_heap_allocations() {
     let source = "\
 class ArenaAllocator : IAllocator
 {
-    public Buffer: array(64) integer(1);
+    public Buffer: [64] integer(1);
     public Offset: cardinal(8);
 
     extension
     {
-        public fixed Allocate: (&this: ArenaAllocator, size: cardinal(8), alignment: cardinal(8)) pointer
+        public fixed Allocate: (&this: ArenaAllocator, size: cardinal(8), alignment: cardinal(8)) &
         {
-            local origin: pointer integer(1) = &this.Buffer[0];
-            local address: pointer integer(1) = origin + (this.Offset as integer(8));
+            local origin: &integer(1) = &this.Buffer[0];
+            local address: &integer(1) = origin + (this.Offset as integer(8));
             this.Offset += size;
-            return address as pointer;
+            return address as &;
         }
 
-        public fixed Deallocate: (&this: ArenaAllocator, block: pointer)
+        public fixed Deallocate: (&this: ArenaAllocator, block: &)
         {
         }
     }
@@ -2969,15 +2969,15 @@ class CountingAllocator : IAllocator
 {
     extension
     {
-        public fixed Allocate: (&this: CountingAllocator, size: cardinal(8), alignment: cardinal(8)) pointer
+        public fixed Allocate: (&this: CountingAllocator, size: cardinal(8), alignment: cardinal(8)) &
         {
-            local origin: pointer integer(1) = &ArenaBuffer[0];
-            local address: pointer integer(1) = origin + (ArenaOffset as integer(8));
+            local origin: &integer(1) = &ArenaBuffer[0];
+            local address: &integer(1) = origin + (ArenaOffset as integer(8));
             ArenaOffset += size;
-            return address as pointer;
+            return address as &;
         }
 
-        public fixed Deallocate: (&this: CountingAllocator, block: pointer)
+        public fixed Deallocate: (&this: CountingAllocator, block: &)
         {
             StatsDeallocations += 1;
         }
@@ -3036,7 +3036,7 @@ fn variable_length_arrays_allocate_and_iterate() {
     let source = "\
 fixed Fill(count: integer(4)): integer(4)
 {
-    local values: array(count) integer(4);
+    local values: [count] integer(4);
     local next: integer(4) = 1;
     for &value: integer(4) in values
     {
@@ -3053,7 +3053,7 @@ fixed Fill(count: integer(4)): integer(4)
 
 fixed Probe(count: integer(4)): integer(4)
 {
-    local values: array(count) integer(4);
+    local values: [count] integer(4);
     trap
     {
         local out: integer(4) = values[count];
@@ -3278,7 +3278,7 @@ fixed Main(): integer(4)
         return value + 1;
     }
     local addTen: function(integer(4)) integer(4) = MakeAdder(10);
-    local functionPointer: pointer function(integer(4)) integer(4) = &Local;
+    local functionPointer: &function(integer(4)) integer(4) = &Local;
     return addTen(2) + (*functionPointer)(3);
 }";
     // (2 + 10) + (3 + 1)
@@ -3376,7 +3376,7 @@ fn multi_dimensional_vlas_use_a_leading_runtime_dimension() {
     let source = "\
 fixed Fill(rows: integer(4)): integer(4)
 {
-    local matrix: array(rows, 3) integer(4);
+    local matrix: [rows, 3] integer(4);
     for row: integer(4) in 0..!rows
     {
         matrix[row][0] = row;
@@ -3474,7 +3474,7 @@ fn array_extension_targets_instantiate_per_length_and_element() {
     let source = "\
 extension for array(length: cardinal(4)) T
 {
-    public fixed Size(this: &array(length) T): cardinal(4)
+    public fixed Size(this: &[length] T): cardinal(4)
     {
         return (length as cardinal(4));
     }
@@ -3482,8 +3482,8 @@ extension for array(length: cardinal(4)) T
 
 fixed Main(): integer(4)
 {
-    local values: array(3) integer(4) = { 1, 2, 3 };
-    local letters: array(5) cardinal(4) = { 1, 2, 3, 4, 5 };
+    local values: [3] integer(4) = { 1, 2, 3 };
+    local letters: [5] cardinal(4) = { 1, 2, 3, 4, 5 };
     return (values.Size() as integer(4)) + (letters.Size() as integer(4));
 }";
     // 3 + 5
@@ -3497,14 +3497,14 @@ extension for array(length: cardinal(4)) T
 {
     public accessor Size: cardinal(4)
     {
-        get = (this: &array(length) T) cardinal(4) => { return (length as cardinal(4)); }
+        get = (this: &[length] T) cardinal(4) => { return (length as cardinal(4)); }
     }
 }
 
 fixed Main(): integer(4)
 {
-    local values: array(4) integer(4) = { 1, 2, 3, 4 };
-    local letters: array(7) integer(4) = { 1, 2, 3, 4, 5, 6, 7 };
+    local values: [4] integer(4) = { 1, 2, 3, 4 };
+    local letters: [7] integer(4) = { 1, 2, 3, 4, 5, 6, 7 };
     return (values.Size as integer(4)) + (letters.Size as integer(4));
 }";
     // 4 + 7
@@ -3516,7 +3516,7 @@ fn array_extension_operators_dispatch_to_extensions() {
     let source = "\
 extension for array(length: cardinal(4)) T
 {
-    operator +(left: array(length) T, right: array(length) T): integer(4)
+    operator +(left: [length] T, right: [length] T): integer(4)
     {
         return (length as integer(4)) * 2;
     }
@@ -3524,8 +3524,8 @@ extension for array(length: cardinal(4)) T
 
 fixed Main(): integer(4)
 {
-    local left: array(3) integer(4);
-    local right: array(3) integer(4);
+    local left: [3] integer(4);
+    local right: [3] integer(4);
     return left + right;
 }";
     // 3 * 2
@@ -3725,7 +3725,7 @@ fn array_extension_operators_support_derived_comparisons() {
     let source = "\
 extension for array(length: cardinal(4)) T
 {
-    operator ==(left: array(length) T, right: array(length) T): boolean
+    operator ==(left: [length] T, right: [length] T): boolean
     {
         return (length as integer(8)) == 3;
     }
@@ -3733,8 +3733,8 @@ extension for array(length: cardinal(4)) T
 
 fixed Main(): integer(4)
 {
-    local first: array(3) integer(4);
-    local second: array(3) integer(4);
+    local first: [3] integer(4);
+    local second: [3] integer(4);
     local score: integer(4) = 0;
     if (first == second) { score += 1; }
     if (first != second) { score += 2; }
@@ -4088,11 +4088,11 @@ fn nested_array_literals_and_combined_dimensions_are_the_same_type() {
     let source = "\
 fixed Main(): integer(4)
 {
-    local nested: array(2) array(2) integer(4) = {
+    local nested: [2] [2] integer(4) = {
         { 1, 2 },
         { 3, 4 }
     };
-    local combined: array(2, 2) integer(4) = nested;
+    local combined: [2, 2] integer(4) = nested;
     return combined[1][0];
 }";
     assert_eq!(run_program(source), 4);
@@ -4412,7 +4412,7 @@ fixed Main(): integer(4)
 {
     heap square: Square = Square(4);
     local shape: IShape = square;
-    local values: array(3) integer(4);
+    local values: [3] integer(4);
     values[0] = shape.Area();
     if (shape is Square) { values[1] = 1; } else { values[1] = 0; }
     values[2] = 25;
@@ -4462,13 +4462,13 @@ fixed Main(): integer(4)
 
 #[test]
 fn array_parameter_expansion_works_in_function_types_and_literals() {
-    // §3.6.1/§8.2: `array(Name: Type) T` expands to a pointer plus the binding
+    // §3.6.1/§8.2: `[Name: Type] T` expands to a &plus the binding
     // parameters in function type constructors and function literals.
     let source = "\
 fixed Apply(handler: function(message[length: cardinal(4)]: cardinal(1)) integer(4)): integer(4)
 {
-    local bytes: array(3) cardinal(1) = \"\\x01\\x02\\x03\";
-    return handler((bytes as pointer cardinal(1)), 3);
+    local bytes: [3] cardinal(1) = \"\\x01\\x02\\x03\";
+    return handler((bytes as &cardinal(1)), 3);
 }
 
 fixed Main(): integer(4)
@@ -4689,9 +4689,9 @@ fn array_literal_range_expansion_honours_direction() {
     let source = "\
 fixed Main(): integer(4)
 {
-    local ascending: array(3) integer(4) = {[1..<4]};
-    local descending: array(3) integer(4) = {[4..>1]};
-    local inclusive: array(3) integer(4) = {[1..<=3]};
+    local ascending: [3] integer(4) = {[1..<4]};
+    local descending: [3] integer(4) = {[4..>1]};
+    local inclusive: [3] integer(4) = {[1..<=3]};
     return ascending[0] + ascending[2] + descending[0] + descending[2]
          + inclusive[0] + inclusive[2];
 }";
@@ -4867,7 +4867,7 @@ fixed Main(): integer(4)
 #[test]
 fn function_body_compile_time_block_end_products_are_retained() {
     // `#{}` does not constitute a scope and its declarations/end products stay
-    // available to the enclosing function (§11.4).
+    // available to the enclosing (§11.4) .
     let source = "\
 fixed Main(): integer(4)
 {
@@ -4975,7 +4975,7 @@ fixed Main(): integer(4)
 #[test]
 fn do_while_condition_scope_and_lambda_function_constants_work() {
     let source = "\
-fixed Desugar: function() integer(4) =
+fixed Desugar: () integer(4) =
     () =>
     {
         return 7;
@@ -4994,7 +4994,7 @@ fn self_referential_class_fields_have_reference_layout() {
     let source = "\
 class Node
 {
-    public Next: pointer Node;
+    public Next: &Node;
     public Value: integer(4);
 }
 
@@ -5017,7 +5017,7 @@ local destroyed: integer(4) = 0;
 
 class Node
 {
-    public Next: pointer Node;
+    public Next: &Node;
 
     extension
     {
@@ -5098,10 +5098,10 @@ fixed Main(): integer(4)
 {
     local rows: cardinal(4) = 2;
     local columns: cardinal(4) = 3;
-    local grid: array(rows, columns) integer(4);
+    local grid: [rows, columns] integer(4);
     grid[1][2] = 7;
 
-    local nested: array(2) array(columns) integer(4);
+    local nested: [2] [columns] integer(4);
     nested[1][2] = 5;
 
     return grid[1][2] + nested[1][2];
@@ -5220,7 +5220,7 @@ class Token
 
 class Holder
 {
-    public Target: pointer Token;
+    public Target: &Token;
 }
 
 fixed Main(): integer(4)
@@ -5919,12 +5919,12 @@ fixed Main(): integer(4) { return seen; }";
 fn compile_time_arrays_copy_to_runtime_constants() {
     let source = "\
 #{
-    heap values: array(3) integer(4) = { 1, 2, 3 };
+    heap values: [3] integer(4) = { 1, 2, 3 };
 }
 
 fixed Main(): integer(4)
 {
-    local copy: array(3) integer(4) = values;
+    local copy: [3] integer(4) = values;
     return copy[1];
 }";
     assert_eq!(run_program(source), 2);
@@ -5934,12 +5934,12 @@ fixed Main(): integer(4)
 fn compile_time_strings_copy_as_runtime_byte_arrays() {
     let source = "\
 #{
-    heap text: array(5) cardinal(1) = \"hello\";
+    heap text: [5] cardinal(1) = \"hello\";
 }
 
 fixed Main(): integer(4)
 {
-    local bytes: array(5) cardinal(1) = text;
+    local bytes: [5] cardinal(1) = text;
     return bytes[0] as integer(4);
 }";
     assert_eq!(run_program(source), 104);
@@ -6002,7 +6002,7 @@ fn compile_time_objects_support_pointer_fields_and_cycles() {
     let source = "\
 class Node
 {
-    public Next: pointer Node;
+    public Next: &Node;
     public Value: integer(4);
 }
 
@@ -6076,7 +6076,7 @@ fn compile_time_objects_support_array_valued_fields() {
     let source = "\
 structure Bag
 {
-    public Values: array(3) integer(4);
+    public Values: [3] integer(4);
 }
 
 #{
@@ -6284,12 +6284,12 @@ fn draft_1173_address_taken_literals_are_unique_and_writable() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local first: pointer integer(4) = &1;
-    local second: pointer integer(4) = &1;
+    local first: &integer(4) = &1;
+    local second: &integer(4) = &1;
     if (first == second) { return 0; }
     *first = 7;
     if (*second != 1) { return 0; }
-    local text: pointer [3] cardinal(1) = &\"abc\";
+    local text: & [3] cardinal(1) = &\"abc\";
     (*text)[0] = 120;
     return (*first) + ((*text)[0] as integer(4));
 }";

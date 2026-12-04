@@ -531,7 +531,7 @@ fn array_pointer_conversion_warns_without_failing() {
 fixed Main(): integer(4)
 {
     local values[3]: integer(4) = { 1, 2, 3 };
-    local p: pointer integer(4) = (values as pointer integer(4));
+    local p: &integer(4) = (values as &integer(4));
     return (p[1] as integer(4));
 }",
     )
@@ -667,9 +667,9 @@ fn pointer_to_pointer_conversion_warns_without_failing() {
 fixed Main(): integer(4)
 {
     local values[2]: integer(4) = { 1, 2 };
-    local p: pointer integer(4) = (values as pointer integer(4));
-    local raw: pointer = (p as pointer);
-    return ((raw as pointer integer(4))[1] as integer(4));
+    local p: &integer(4) = (values as &integer(4));
+    local raw: & = (p as &);
+    return ((raw as &integer(4))[1] as integer(4));
 }",
     )
     .expect("write program");
@@ -693,7 +693,7 @@ fn array_cast_between_different_byte_sizes_is_diagnosed() {
 fixed Main(): integer(4)
 {
     local words[2]: cardinal(4) = { 7, 0 };
-    local bytes: array(3) cardinal(2) = (words as array(3) cardinal(2));
+    local bytes: [3] cardinal(2) = (words as [3] cardinal(2));
     return (bytes[0] as integer(4));
 }",
     );
@@ -982,7 +982,7 @@ fn function_value_access_right_cannot_be_widened() {
         "\
 class Container
 {
-    public Exposed: function(Container) integer(4) = Hidden;
+    public Exposed: (Container) integer(4) = Hidden;
 
     extension
     {
@@ -1016,7 +1016,7 @@ fn variable_length_arrays_cannot_be_initialized() {
 fixed Main(): integer(4)
 {
     local count: integer(4) = 3;
-    local values: array(count) integer(4) = 0;
+    local values: [count] integer(4) = 0;
     return values[0];
 }",
     );
@@ -1282,7 +1282,7 @@ fn nolaa_arguments_must_be_trackable_heap_objects() {
 fixed Main(): integer(4)
 {
     local value: integer(4) = 1;
-    local address: pointer integer(4) = &value;
+    local address: &integer(4) = &value;
     NOLAA.Bind(address, address);
     return 0;
 }",
@@ -1520,7 +1520,7 @@ fn array_target_bindings_must_be_cardinal() {
         "\
 extension for array(length: integer(4)) T
 {
-    public fixed Size(this: &array(length) T): cardinal(4)
+    public fixed Size(this: &[length] T): cardinal(4)
     {
         return (length as cardinal(4));
     }
@@ -1528,7 +1528,7 @@ extension for array(length: integer(4)) T
 
 fixed Main(): integer(4)
 {
-    local values: array(3) integer(4);
+    local values: [3] integer(4);
     return (values.Size() as integer(4));
 }",
     );
@@ -2738,13 +2738,13 @@ extension for array(length: cardinal(4)) T
 {
     operator [index: cardinal(4)]: T
     {
-        get(this: &array(length) T) { }
+        get(this: &[length] T) { }
     }
 }
 
 fixed Main(): integer(4)
 {
-    local values: array(4) integer(4) = { 1, 2, 3, 4 };
+    local values: [4] integer(4) = { 1, 2, 3, 4 };
     if (values == values)
     {
         return values[0];
@@ -2898,7 +2898,7 @@ fn nested_variable_length_arrays_cannot_have_initializers() {
 fixed Main(): integer(4)
 {
     local columns: cardinal(4) = 2;
-    local matrix: array(2, columns) integer(4) = { 1, 2, 3, 4 };
+    local matrix: [2, columns] integer(4) = { 1, 2, 3, 4 };
     return 0;
 }",
     );
@@ -3546,7 +3546,7 @@ class Token { public Value: integer(4); }
 fixed Main(): integer(4)
 {
     heap token: Token = Token();
-    local p: pointer Token = &token;
+    local p: &Token = &token;
     p->Value = 5;
     return p->Value;
 }",
@@ -3559,7 +3559,7 @@ class Token { public Value: integer(4); }
 fixed Main(): integer(4)
 {
     heap token: Token = Token();
-    local p: pointer Token = &token;
+    local p: &Token = &token;
     dispose token;
     p->Value = 5;
     return 0;
@@ -3572,7 +3572,7 @@ class Token { public Value: integer(4); }
 
 fixed Main(): integer(4)
 {
-    local p: pointer Token;
+    local p: &Token;
     {
         heap token: Token = Token();
         p = &token;
@@ -3582,7 +3582,7 @@ fixed Main(): integer(4)
     );
     assert!(
         escaped.contains("never disposed"),
-        "outer-scope pointer alias must prevent automatic disposal: {escaped}"
+        "outer-scope &alias must prevent automatic disposal: {escaped}"
     );
 }
 
@@ -3644,14 +3644,14 @@ fixed Main(flag: boolean): integer(4)
 fn nolaa_disposes_pointer_member_field_aliases() {
     let source = "\
 class Token { public Value: integer(4); }
-class Holder { public Target: pointer Token; }
+class Holder { public Target: &Token; }
 
 fixed Main(): integer(4)
 {
     heap token: Token = Token();
     token.Value = 9;
     local holder: Holder = Holder();
-    local p: pointer Holder = &holder;
+    local p: &Holder = &holder;
     p->Target = &token;
     local value: integer(4) = p->Target->Value;
     dispose p->Target;
@@ -3670,7 +3670,7 @@ class Token { public Value: integer(4); }
 fixed Main(): integer(4)
 {
     heap token: Token = Token();
-    local bucket: array(2) Token = { Token(), Token() };
+    local bucket: [2] Token = { Token(), Token() };
     bucket[0] = token;
     return bucket[0].Value;
 }",
@@ -3683,7 +3683,7 @@ class Token { public Value: integer(4); }
 fixed Main(): integer(4)
 {
     heap token: Token = Token();
-    local bucket: array(2) Token = { Token(), Token() };
+    local bucket: [2] Token = { Token(), Token() };
     bucket[0] = token;
     dispose token;
     return bucket[0].Value;
@@ -3994,7 +3994,7 @@ fn linkable_variable_without_initializer_is_an_external_global() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "linkable ExternalBuffer: pointer cardinal(1);\n\nfixed Main(): integer(4) { return 0; }",
+        "linkable ExternalBuffer: &cardinal(1);\n\nfixed Main(): integer(4) { return 0; }",
     )
     .expect("write");
     let output = ai_nsc()
@@ -4401,7 +4401,7 @@ fixed Main: () integer(4)
 fn linkable_parameter_bind_target_must_exist() {
     let stderr = check_source(
         "\
-linkable External: ([NOLAA(NOLAAMode.Bind, missing)] value: pointer);
+linkable External: ([NOLAA(NOLAAMode.Bind, missing)] value: &);
 
 fixed Main: () integer(4) { return 0; }",
     );

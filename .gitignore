@@ -28,3 +28,6 @@ core
 core.*
 .tmp-*
 *.log
+
+# Local/draft specification files (never committed)
+/local-spec/

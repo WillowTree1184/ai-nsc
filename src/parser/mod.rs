@@ -456,10 +456,7 @@ impl<'a> Parser<'a> {
             let mut arguments = Vec::new();
             if self.eat(TokenKind::LeftParen) {
                 if !self.at(TokenKind::RightParen) {
-                    loop {
-                        let Some(argument) = self.parse_expression() else {
-                            break;
-                        };
+                    while let Some(argument) = self.parse_expression() {
                         arguments.push(argument);
                         if !self.eat(TokenKind::Comma) {
                             break;

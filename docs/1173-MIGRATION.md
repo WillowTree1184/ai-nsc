@@ -61,7 +61,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [ ] `IAllocator` new signatures, `DefaultAllocator`, `Terminate`
 - [x] decimal types parse (decimal semantics/BID pending)
 - [x] decimal type layout + special NotANumber/Infinite + `is decimal.NotANumber`
-- [ ] decimal BID arithmetic/convert/literal inference ABI
+- [x] decimal BID add/sub/mul/div, comparisons and negation via libgcc
+- [ ] decimal casts and float-literal (non-integer) inference ABI
 - [x] address-taken literals get unique mutable whole-program storage
 - [x] static fields and static value constants removed (diagnosed)
 

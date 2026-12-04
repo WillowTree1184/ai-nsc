@@ -5708,9 +5708,12 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         match self.ast.node(node).kind.clone() {
             NodeKind::IntegerLiteral(literal_value) => {
                 let ty = self.type_of(node);
-                let llvm_type = self.llvm_type(ty)?;
                 let value = literal::decode_integer(&literal_value.raw)
                     .map_err(|message| format!("invalid integer literal: {message}"))?;
+                if let Type::Decimal { bytes } = self.sema.types.get(ty).clone() {
+                    return self.gen_decimal_integer_literal(bytes, value as i64);
+                }
+                let llvm_type = self.llvm_type(ty)?;
                 // An integer literal may be inferred as a floating-point type by
                 // the surrounding context (§2.7.1), e.g. Constructor(0, 0, 0)
                 // with float parameters.
@@ -8278,6 +8281,9 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         let ty = self.type_of(node);
         match unary.op {
             UnaryOp::Negate => {
+                if let Type::Decimal { bytes } = self.sema.types.get(ty).clone() {
+                    return self.gen_decimal_negate(bytes, operand);
+                }
                 let llvm_type = self.llvm_type(ty)?;
                 match llvm_type {
                     BasicTypeEnum::IntType(int_type) => Ok(self
@@ -8506,6 +8512,301 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         }
     }
 
+    /// Converts an integer literal to a BID decimal value.
+    fn gen_decimal_integer_literal(
+        &mut self,
+        bytes: u8,
+        value: i64,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let integer = self.context.i64_type().const_int(value as u64, false);
+        let from = if bytes == 16 {
+            "__bid128_from_int64"
+        } else {
+            "__bid64_from_int64"
+        };
+        let return_type = if bytes == 16 {
+            self.context.i128_type()
+        } else {
+            self.context.i64_type()
+        };
+        let function =
+            self.bid_function(from, &[self.context.i64_type().into()], return_type.into())?;
+        let converted = self
+            .builder
+            .build_call(function, &[integer.into()], "decimal_literal")
+            .map_err(|error| format!("cannot convert decimal literal: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal conversion produced no value".to_string())?;
+        if bytes == 4 {
+            let narrow = self.bid_function(
+                "__bid64_to_bid32",
+                &[self.context.i64_type().into()],
+                self.context.i32_type().into(),
+            )?;
+            Ok(self
+                .builder
+                .build_call(narrow, &[converted.into()], "decimal32_literal")
+                .map_err(|error| format!("cannot narrow decimal literal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?)
+        } else {
+            Ok(converted)
+        }
+    }
+
+    /// BID unary negation via libgcc.
+    fn gen_decimal_negate(
+        &mut self,
+        bytes: u8,
+        operand: BasicValueEnum<'ctx>,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let int_type = match bytes {
+            4 => self.context.i32_type(),
+            8 => self.context.i64_type(),
+            _ => self.context.i128_type(),
+        };
+        let (value, width) = if bytes == 4 {
+            let to64 = self.bid_function(
+                "__bid32_to_bid64",
+                &[int_type.into()],
+                self.context.i64_type().into(),
+            )?;
+            let value = self
+                .builder
+                .build_call(to64, &[operand.into_int_value().into()], "negate64")
+                .map_err(|error| format!("cannot widen decimal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?
+                .into_int_value();
+            (value, 8)
+        } else {
+            (operand.into_int_value(), bytes)
+        };
+        let wide_type = if width == 8 {
+            self.context.i64_type()
+        } else {
+            self.context.i128_type()
+        };
+        let name = if width == 8 {
+            "__bid64_negate"
+        } else {
+            "__bid128_negate"
+        };
+        let function = self.bid_function(name, &[wide_type.into()], wide_type.into())?;
+        let result = self
+            .builder
+            .build_call(function, &[value.into()], "decimal_negate")
+            .map_err(|error| format!("cannot negate decimal: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal negation produced no value".to_string())?;
+        if bytes == 4 {
+            let narrow = self.bid_function(
+                "__bid64_to_bid32",
+                &[self.context.i64_type().into()],
+                self.context.i32_type().into(),
+            )?;
+            Ok(self
+                .builder
+                .build_call(narrow, &[result.into()], "decimal32_negate")
+                .map_err(|error| format!("cannot narrow decimal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?)
+        } else {
+            Ok(result)
+        }
+    }
+
+    /// Declares or reuses a libgcc BID runtime function (Draft 1.173 §13).
+    fn bid_function(
+        &mut self,
+        name: &str,
+        parameters: &[BasicTypeEnum<'ctx>],
+        return_type: BasicTypeEnum<'ctx>,
+    ) -> Result<FunctionValue<'ctx>, String> {
+        if let Some(function) = self.module.get_function(name) {
+            return Ok(function);
+        }
+        let parameter_metadata: Vec<BasicMetadataTypeEnum<'ctx>> =
+            parameters.iter().map(|ty| (*ty).into()).collect();
+        let function_type = return_type.fn_type(&parameter_metadata, false);
+        Ok(self.module.add_function(name, function_type, None))
+    }
+
+    /// Calls a BID binary operation, widening decimal32 to decimal64 first.
+    fn gen_decimal_binary(
+        &mut self,
+        op: BinaryOp,
+        left: BasicValueEnum<'ctx>,
+        right: BasicValueEnum<'ctx>,
+        bytes: u8,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let int_type = match bytes {
+            4 => self.context.i32_type(),
+            8 => self.context.i64_type(),
+            _ => self.context.i128_type(),
+        };
+        let (left, right) = if bytes == 4 {
+            let to64 = self.bid_function(
+                "__bid32_to_bid64",
+                &[int_type.into()],
+                self.context.i64_type().into(),
+            )?;
+            let left = self
+                .builder
+                .build_call(to64, &[left.into_int_value().into()], "bid_left64")
+                .map_err(|error| format!("cannot widen decimal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?
+                .into_int_value();
+            let right = self
+                .builder
+                .build_call(to64, &[right.into_int_value().into()], "bid_right64")
+                .map_err(|error| format!("cannot widen decimal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?
+                .into_int_value();
+            (left, right)
+        } else {
+            (left.into_int_value(), right.into_int_value())
+        };
+        let width = if bytes == 4 { 8 } else { bytes };
+        let function_name = match (width, op) {
+            (8, BinaryOp::Add) => "__bid64_add",
+            (8, BinaryOp::Subtract) => "__bid64_sub",
+            (8, BinaryOp::Multiply) => "__bid64_mul",
+            (8, BinaryOp::Divide) => "__bid64_div",
+            (16, BinaryOp::Add) => "__bid128_add",
+            (16, BinaryOp::Subtract) => "__bid128_sub",
+            (16, BinaryOp::Multiply) => "__bid128_mul",
+            (16, BinaryOp::Divide) => "__bid128_div",
+            _ => return Err("unsupported decimal arithmetic".to_string()),
+        };
+        let wide_type = if width == 8 {
+            self.context.i64_type()
+        } else {
+            self.context.i128_type()
+        };
+        let function = self.bid_function(
+            function_name,
+            &[wide_type.into(), wide_type.into()],
+            wide_type.into(),
+        )?;
+        let result = self
+            .builder
+            .build_call(function, &[left.into(), right.into()], "decimal_op")
+            .map_err(|error| format!("cannot compute decimal arithmetic: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal arithmetic produced no value".to_string())?;
+        if bytes == 4 {
+            let narrow = self.bid_function(
+                "__bid64_to_bid32",
+                &[self.context.i64_type().into()],
+                self.context.i32_type().into(),
+            )?;
+            Ok(self
+                .builder
+                .build_call(narrow, &[result.into()], "decimal32")
+                .map_err(|error| format!("cannot narrow decimal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?)
+        } else {
+            Ok(result)
+        }
+    }
+
+    /// BID comparison via libgcc, returning an i1.
+    fn gen_decimal_comparison(
+        &mut self,
+        op: BinaryOp,
+        left: BasicValueEnum<'ctx>,
+        right: BasicValueEnum<'ctx>,
+        bytes: u8,
+    ) -> Result<IntValue<'ctx>, String> {
+        let int_type = match bytes {
+            4 => self.context.i32_type(),
+            8 => self.context.i64_type(),
+            _ => self.context.i128_type(),
+        };
+        let (left, right) = if bytes == 4 {
+            let to64 = self.bid_function(
+                "__bid32_to_bid64",
+                &[int_type.into()],
+                self.context.i64_type().into(),
+            )?;
+            let left = self
+                .builder
+                .build_call(to64, &[left.into_int_value().into()], "bid_left64")
+                .map_err(|error| format!("cannot widen decimal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?
+                .into_int_value();
+            let right = self
+                .builder
+                .build_call(to64, &[right.into_int_value().into()], "bid_right64")
+                .map_err(|error| format!("cannot widen decimal: {error}"))?
+                .try_as_basic_value()
+                .basic()
+                .ok_or_else(|| "decimal conversion produced no value".to_string())?
+                .into_int_value();
+            (left, right)
+        } else {
+            (left.into_int_value(), right.into_int_value())
+        };
+        let width = if bytes == 4 { 8 } else { bytes };
+        let suffix = match op {
+            BinaryOp::Equal => "quiet_equal",
+            BinaryOp::NotEqual => "quiet_not_equal",
+            BinaryOp::Less => "quiet_less",
+            BinaryOp::Greater => "quiet_greater",
+            BinaryOp::LessEqual => "quiet_less_equal",
+            BinaryOp::GreaterEqual => "quiet_greater_equal",
+            _ => return Err("unsupported decimal comparison".to_string()),
+        };
+        let name = if width == 8 {
+            format!("__bid64_{suffix}")
+        } else {
+            format!("__bid128_{suffix}")
+        };
+        let wide_type = if width == 8 {
+            self.context.i64_type()
+        } else {
+            self.context.i128_type()
+        };
+        let function = self.bid_function(
+            &name,
+            &[wide_type.into(), wide_type.into()],
+            self.context.i32_type().into(),
+        )?;
+        let result = self
+            .builder
+            .build_call(function, &[left.into(), right.into()], "decimal_cmp")
+            .map_err(|error| format!("cannot compare decimals: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal comparison produced no value".to_string())?
+            .into_int_value();
+        let condition = self
+            .builder
+            .build_int_compare(
+                IntPredicate::NE,
+                result,
+                self.context.i32_type().const_zero(),
+                "decimal_true",
+            )
+            .map_err(|error| format!("cannot test decimal comparison: {error}"))?;
+        self.extend_bool(condition)
+    }
+
     fn build_arithmetic(
         &mut self,
         op: BinaryOp,
@@ -8515,6 +8816,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         node: NodeId,
     ) -> Result<BasicValueEnum<'ctx>, String> {
         match self.sema.types.get(ty).clone() {
+            Type::Decimal { bytes } => self.gen_decimal_binary(op, left, right, bytes),
             Type::Integer { signed, .. } => {
                 let left = left.into_int_value();
                 let right = right.into_int_value();
@@ -8958,6 +9260,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         ty: TypeId,
     ) -> Result<IntValue<'ctx>, String> {
         match self.sema.types.get(ty).clone() {
+            Type::Decimal { bytes } => self.gen_decimal_comparison(op, left, right, bytes),
             Type::Integer { signed, .. } => {
                 let left = left.into_int_value();
                 let right = right.into_int_value();

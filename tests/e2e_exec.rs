@@ -6367,3 +6367,23 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 1);
 }
+
+#[test]
+fn draft_1173_decimal_bid_arithmetic_and_comparison() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local a: decimal(4) = 6;
+    local b: decimal(4) = 2;
+    local sum: decimal(4) = a + b;
+    local difference: decimal(4) = a - b;
+    local product: decimal(4) = a * b;
+    local quotient: decimal(4) = a / b;
+    local negative: decimal(4) = -a;
+    if (sum == 8 && difference == 4 && product == 12 && quotient == 3 && negative == -6) { return 1; }
+    local wide: decimal(8) = 10;
+    if (wide > 9) { return 2; }
+    return 0;
+}";
+    assert_eq!(run_program(source), 1);
+}

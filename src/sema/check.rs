@@ -6395,7 +6395,7 @@ impl<'a> Sema<'a> {
     fn is_numeric(&self, ty: TypeId) -> bool {
         matches!(
             self.result.types.get(ty),
-            Type::Integer { .. } | Type::Float { .. }
+            Type::Integer { .. } | Type::Float { .. } | Type::Decimal { .. }
         )
     }
 
@@ -9994,6 +9994,7 @@ impl<'a> Sema<'a> {
                     }
                     return Some(expected);
                 }
+                Type::Decimal { .. } => return Some(expected),
                 _ => {
                     self.error(
                         self.span_of(node),

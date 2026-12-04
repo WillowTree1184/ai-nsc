@@ -656,6 +656,8 @@ pub struct LinkableDecl {
 /// A parameter type in a `function` type (§8.2).
 #[derive(Clone, Debug)]
 pub struct Parameter {
+    /// Attributes preceding the parameter (Draft 1.173 §8.2).
+    pub attributes: Vec<Attribute>,
     /// Whether the parameter is a compile-time constant (`#`).
     pub compile_time: bool,
     /// Parameter name, if written.

@@ -391,6 +391,7 @@ impl Ast {
         parameters
             .iter()
             .map(|parameter| Parameter {
+                attributes: Vec::new(),
                 compile_time: parameter.compile_time,
                 name: parameter.name.clone(),
                 by_ref: parameter.by_ref,

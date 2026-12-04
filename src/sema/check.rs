@@ -1221,7 +1221,55 @@ impl<'a> Sema<'a> {
                 .name
                 .clone()
                 .unwrap_or_else(|| format!("argument{index}"));
+            let nolaa_mode = parameter.attributes.iter().find_map(|attribute| {
+                if attribute.name != "NOLAA" {
+                    return None;
+                }
+                let Some(mode) = attribute.arguments.first() else {
+                    self.error(attribute.span, "NOLAA attribute requires a mode");
+                    return None;
+                };
+                let NodeKind::MemberAccess(access) = self.node_kind(*mode) else {
+                    self.error(
+                        self.span_of(*mode),
+                        "NOLAA mode must name a NOLAAMode member",
+                    );
+                    return None;
+                };
+                let mode_name = access.name.clone();
+                if !matches!(
+                    mode_name.as_str(),
+                    "NoDemand" | "Borrow" | "Retain" | "Bind"
+                ) {
+                    self.error(
+                        self.span_of(*mode),
+                        format!("NOLAA mode '{mode_name}' is not allowed on a parameter"),
+                    );
+                }
+                if mode_name == "Bind" {
+                    let target = attribute.arguments.get(1).and_then(|target| {
+                        let NodeKind::Name(name) = self.node_kind(*target) else {
+                            return None;
+                        };
+                        Some(name.name.clone())
+                    });
+                    let target_exists = target.as_ref().is_some_and(|target| {
+                        function
+                            .parameters
+                            .iter()
+                            .any(|parameter| parameter.name.as_deref() == Some(target.as_str()))
+                    });
+                    if !target_exists {
+                        self.error(
+                            attribute.span,
+                            "NOLAA Bind target must name another parameter",
+                        );
+                    }
+                }
+                Some(mode_name)
+            });
             parameters.push(ParameterInfo {
+                nolaa_mode,
                 name,
                 ty: parameter_type,
                 by_ref: parameter.by_ref,
@@ -1233,6 +1281,7 @@ impl<'a> Sema<'a> {
         parameters.insert(
             0,
             ParameterInfo {
+                nolaa_mode: None,
                 name: "this".to_string(),
                 ty: owner,
                 by_ref: this_parameter.by_ref,
@@ -1520,6 +1569,7 @@ impl<'a> Sema<'a> {
                     &declaration.name,
                     false,
                     vec![ParameterInfo {
+                        nolaa_mode: None,
                         name: "value".to_string(),
                         ty,
                         by_ref: false,
@@ -2140,6 +2190,7 @@ impl<'a> Sema<'a> {
                     } else {
                         let mut value_parameters = indices.clone();
                         value_parameters.push(ParameterInfo {
+                            nolaa_mode: None,
                             name: "value".to_string(),
                             ty: return_ty,
                             by_ref: false,
@@ -2243,6 +2294,7 @@ impl<'a> Sema<'a> {
                             .iter()
                             .enumerate()
                             .map(|(index, parameter)| ParameterInfo {
+                                nolaa_mode: None,
                                 name: format!("argument{index}"),
                                 ty: *parameter,
                                 by_ref: false,
@@ -2432,6 +2484,7 @@ impl<'a> Sema<'a> {
                 return None;
             }
             resolved.push(ParameterInfo {
+                nolaa_mode: None,
                 name,
                 ty,
                 by_ref: parameter.by_ref,
@@ -2456,6 +2509,7 @@ impl<'a> Sema<'a> {
         let mut all_parameters = Vec::new();
         if with_this {
             all_parameters.push(ParameterInfo {
+                nolaa_mode: None,
                 name: "this".to_string(),
                 ty: owner,
                 by_ref: true,
@@ -2774,6 +2828,7 @@ impl<'a> Sema<'a> {
             .and_then(|local| self.local_info(local).map(|info| info.name.clone()))
             .unwrap_or_else(|| "backing".to_string());
         let backing_parameter = ParameterInfo {
+            nolaa_mode: None,
             name: backing_name,
             ty,
             by_ref: true,
@@ -2801,6 +2856,7 @@ impl<'a> Sema<'a> {
                 parameters.push(backing_parameter);
             }
             parameters.push(ParameterInfo {
+                nolaa_mode: None,
                 name: setter_value_name.clone(),
                 ty,
                 by_ref: false,
@@ -3110,6 +3166,7 @@ impl<'a> Sema<'a> {
         let suffix = if is_getter { "get" } else { "set" };
         let method_name = format!("{name}@{suffix}");
         let mut parameters = vec![ParameterInfo {
+            nolaa_mode: None,
             name: "this".to_string(),
             ty: owner,
             by_ref: true,
@@ -3118,6 +3175,7 @@ impl<'a> Sema<'a> {
         }];
         if !is_getter {
             parameters.push(ParameterInfo {
+                nolaa_mode: None,
                 name: "value".to_string(),
                 ty,
                 by_ref: false,
@@ -3926,6 +3984,7 @@ impl<'a> Sema<'a> {
             .clone()
             .unwrap_or_else(|| "message".to_string());
         let mut expanded = vec![ParameterInfo {
+            nolaa_mode: None,
             name,
             ty: pointer,
             by_ref: false,
@@ -3935,6 +3994,7 @@ impl<'a> Sema<'a> {
         for (binding_name, binding_type_node) in bindings {
             let binding_type = self.resolve_type(binding_type_node)?;
             expanded.push(ParameterInfo {
+                nolaa_mode: None,
                 name: binding_name,
                 ty: binding_type,
                 by_ref: false,
@@ -3964,7 +4024,55 @@ impl<'a> Sema<'a> {
                 .name
                 .clone()
                 .unwrap_or_else(|| format!("argument{index}"));
+            let nolaa_mode = parameter.attributes.iter().find_map(|attribute| {
+                if attribute.name != "NOLAA" {
+                    return None;
+                }
+                let Some(mode) = attribute.arguments.first() else {
+                    self.error(attribute.span, "NOLAA attribute requires a mode");
+                    return None;
+                };
+                let NodeKind::MemberAccess(access) = self.node_kind(*mode) else {
+                    self.error(
+                        self.span_of(*mode),
+                        "NOLAA mode must name a NOLAAMode member",
+                    );
+                    return None;
+                };
+                let mode_name = access.name.clone();
+                if !matches!(
+                    mode_name.as_str(),
+                    "NoDemand" | "Borrow" | "Retain" | "Bind"
+                ) {
+                    self.error(
+                        self.span_of(*mode),
+                        format!("NOLAA mode '{mode_name}' is not allowed on a parameter"),
+                    );
+                }
+                if mode_name == "Bind" {
+                    let target = attribute.arguments.get(1).and_then(|target| {
+                        let NodeKind::Name(name) = self.node_kind(*target) else {
+                            return None;
+                        };
+                        Some(name.name.clone())
+                    });
+                    let target_exists = target.as_ref().is_some_and(|target| {
+                        function
+                            .parameters
+                            .iter()
+                            .any(|parameter| parameter.name.as_deref() == Some(target.as_str()))
+                    });
+                    if !target_exists {
+                        self.error(
+                            attribute.span,
+                            "NOLAA Bind target must name another parameter",
+                        );
+                    }
+                }
+                Some(mode_name)
+            });
             parameters.push(ParameterInfo {
+                nolaa_mode,
                 name,
                 ty: parameter_type,
                 by_ref: parameter.by_ref,
@@ -7970,6 +8078,29 @@ impl<'a> Sema<'a> {
 
     /// Records that a heap allocation may escape the function through `node`
     /// (§12.2), suppressing the never-disposed warning.
+    /// NOLAA modes of the linkable overload matching `arguments` (§5.8).
+    fn linkable_parameter_modes(
+        &mut self,
+        callee: NodeId,
+        arguments: usize,
+    ) -> Option<Vec<Option<String>>> {
+        let Symbol::Functions(overloads) = self.try_callee_symbol(callee)? else {
+            return None;
+        };
+        let function = overloads.iter().find_map(|index| {
+            let function = &self.result.functions[*index as usize];
+            (function.exposed_symbol.is_some() && function.parameters.len() == arguments)
+                .then_some(*index)
+        })?;
+        Some(
+            self.result.functions[function as usize]
+                .parameters
+                .iter()
+                .map(|parameter| parameter.nolaa_mode.clone())
+                .collect(),
+        )
+    }
+
     /// Marks a heap unit passed to a `linkable` call as abandoned by NOLAA
     /// (§12.2): no dispose is inserted and it is reported as never disposed.
     fn note_linkable_abandon(&mut self, node: NodeId) {
@@ -11631,6 +11762,7 @@ impl<'a> Sema<'a> {
                     {
                         let element = self.resolve_type(array.element)?;
                         parameters.push(ParameterInfo {
+                            nolaa_mode: None,
                             name: parameter.name.clone(),
                             ty: self.result.types.pointer(Some(element)),
                             by_ref: false,
@@ -11643,6 +11775,7 @@ impl<'a> Sema<'a> {
                             };
                             let binding_type = self.resolve_type(*ty)?;
                             parameters.push(ParameterInfo {
+                                nolaa_mode: None,
                                 name: name.clone(),
                                 ty: binding_type,
                                 by_ref: false,
@@ -11671,6 +11804,7 @@ impl<'a> Sema<'a> {
                 },
             };
             parameters.push(ParameterInfo {
+                nolaa_mode: None,
                 name: parameter.name.clone(),
                 ty,
                 by_ref: parameter.by_ref,
@@ -12807,9 +12941,23 @@ impl<'a> Sema<'a> {
                         })
                 );
             if linkable_call {
-                for argument in &call.arguments {
-                    self.note_linkable_abandon(argument.value);
-                    self.note_heap_escape(argument.value);
+                let modes = self.linkable_parameter_modes(call.callee, call.arguments.len());
+                for (position, argument) in call.arguments.iter().enumerate() {
+                    let mode = modes
+                        .as_ref()
+                        .and_then(|modes| modes.get(position))
+                        .and_then(|mode| mode.as_deref());
+                    match mode {
+                        // NoDemand/Borrow do not cause NOLAA to abandon
+                        // automatic analysis (Draft 1.173 §12.1).
+                        Some("NoDemand") | Some("Borrow") | Some("Bind") => {}
+                        // Retain and unannotated parameters keep the
+                        // conservative abandon/escape behavior.
+                        Some("Retain") | Some(_) | None => {
+                            self.note_linkable_abandon(argument.value);
+                            self.note_heap_escape(argument.value);
+                        }
+                    }
                 }
             }
         }

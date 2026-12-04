@@ -445,8 +445,9 @@ impl<'a> Parser<'a> {
         Some(node)
     }
 
-    fn parse_modifiers(&mut self) -> Modifiers {
-        let mut modifiers = Modifiers::default();
+    /// Parses leading `[Name(args)]` attributes (Draft 1.173 §5.2).
+    fn parse_attribute_list(&mut self) -> Vec<crate::ast::Attribute> {
+        let mut attributes = Vec::new();
         while self.at(TokenKind::LeftBracket) && matches!(self.peek_at(1), TokenKind::Identifier) {
             let start_token = self.position;
             self.bump(); // '['
@@ -467,12 +468,20 @@ impl<'a> Parser<'a> {
             }
             self.expect(TokenKind::RightBracket, "']' after attribute");
             let span = self.span_between(start_token, self.position);
-            modifiers.attributes.push(crate::ast::Attribute {
+            attributes.push(crate::ast::Attribute {
                 name,
                 arguments,
                 span,
             });
         }
+        attributes
+    }
+
+    fn parse_modifiers(&mut self) -> Modifiers {
+        let mut modifiers = Modifiers {
+            attributes: self.parse_attribute_list(),
+            ..Modifiers::default()
+        };
         let mut seen: Vec<TokenKind> = Vec::new();
         loop {
             let kind = self.peek_kind();
@@ -920,6 +929,7 @@ impl<'a> Parser<'a> {
     /// identifier-definition shorthand, e.g. `empty[0]: integer(4)` (§2.5).
     fn parse_parameter(&mut self) -> Parameter {
         let span = self.peek().span;
+        let attributes = self.parse_attribute_list();
         let compile_time = self.eat(TokenKind::Hash);
 
         // §8.2 new `&name: Type` parameter form.
@@ -972,6 +982,7 @@ impl<'a> Parser<'a> {
             .checked_sub(1)
             .map_or(span.end, |index| self.tokens[index].span.end);
         Parameter {
+            attributes,
             compile_time,
             name,
             by_ref,

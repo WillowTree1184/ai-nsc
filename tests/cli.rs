@@ -4385,3 +4385,29 @@ fixed Main: () integer(4)
         "{stderr}"
     );
 }
+
+#[test]
+fn linkable_parameter_accepts_nolaa_nodemand() {
+    let stderr = check_source_ok(
+        "\
+linkable External: ([NOLAA(NOLAAMode.NoDemand)] value: integer(4));
+
+fixed Main: () integer(4)
+{
+    External(0);
+    return 0;
+}",
+    );
+    assert!(!stderr.contains("NOLAA mode"), "{stderr}");
+}
+
+#[test]
+fn linkable_parameter_rejects_nolaa_abandon() {
+    let stderr = check_source(
+        "\
+linkable External: ([NOLAA(NOLAAMode.Abandon)] value: integer(4));
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("not allowed on a parameter"), "{stderr}");
+}

@@ -1,7 +1,7 @@
 # Draft 1.173 migration (temporary branch)
 
 Branch: `support/local-temp-version`
-Local draft: `local-spec/Draft 1.173.md` (git-ignored)
+Local draft: `local-spec/Draft 1.1731.md` (patch version; originally 1.173)
 Merge gate: do not merge into `main` until the draft is officially released.
 
 ## Scope
@@ -48,7 +48,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] NOLAA checks manual heap, never inserts dispose for it
 - [x] NOLAA-Abandoned warning
 - [x] heap `[NOLAA(Abandon)]` / `[NOLAA(Bind, target)]` attributes
-- [ ] parameter/statement NOLAA modes (NoDemand/Borrow/Retain), SCC rules
+- [x] parameter NOLAA modes parsed/validated; NoDemand/Borrow no longer abandon
+- [ ] statement NoDemand, Bind target/SCC rules
 - [ ] NoDemand/Borrow/Retain linkable parameters and statement NoDemand
 - [x] `Terminate` semantics (no dtors/finally/trap, exit code)
 - [ ] allocator failure via `IAllocator` + `Terminate`; remove allocation exceptions
@@ -76,3 +77,10 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - §15.1 drops `DisposeStatement` and `ManualModifier` rows.
 - §9.2 example has a stray `}` and an invalid bodyless `fixed`.
 - `DefaultAllocator` is defined in §15.2 while §5.6 still says it may be absent.
+
+## 1.1731 patch notes
+
+- Terminology: 运算符 → 操作; §4.10/4.10.1 operator definitions renamed.
+- §12.2 renamed 内存分配 → 内存管理.
+- Example syntax fixes (`local callback: ()`, `local DoNothing: ()`).
+- No semantic change to the memory model; this branch now targets Draft 1.1731.

@@ -3981,36 +3981,6 @@ fixed Main(): integer(4)
 }
 
 #[test]
-fn modules_inside_type_bodies_organize_identifiers() {
-    let source = "\
-class Registry
-{
-    module Helpers
-    {
-        fixed Double(value: integer(4)): integer(4)
-        {
-            return value * 2;
-        }
-
-        module Deeper
-        {
-            fixed Triple(value: integer(4)): integer(4)
-            {
-                return value * 3;
-            }
-        }
-    }
-}
-
-fixed Main(): integer(4)
-{
-    return Registry.Helpers.Double(3) + Registry.Helpers.Deeper.Triple(2);
-}";
-    // 6 + 6
-    assert_eq!(run_program(source), 12);
-}
-
-#[test]
 fn right_shift_is_logical_for_signed_integers() {
     let source = "\
 fixed Shifted: integer(4) = (-1 as integer(4)) >> 1;
@@ -5864,31 +5834,6 @@ fixed Main(): integer(4)
     return 0;
 }";
     assert_eq!(run_program(source), 9);
-}
-
-#[test]
-fn interface_value_constants_dispatch_through_interface_slots() {
-    let source = "\
-interface IValue
-{
-    public fixed Default: integer(4);
-}
-
-class Box: IValue
-{
-    extension
-    {
-        public fixed Default: integer(4) = 5;
-    }
-}
-
-fixed Main(): integer(4)
-{
-    local box: Box = Box();
-    local value: IValue = box;
-    return value.Default + box.Default;
-}";
-    assert_eq!(run_program(source), 10);
 }
 
 #[test]

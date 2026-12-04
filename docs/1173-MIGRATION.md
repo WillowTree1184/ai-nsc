@@ -67,6 +67,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] float→decimal casts (binary float scaled to decimal coefficient; NaN/Infinity handled) ABI
 - [x] address-taken literals get unique mutable whole-program storage
 - [x] static fields and static value constants removed (diagnosed)
+- [x] interface value constants removed (diagnosed)
+- [x] modules in type/extension/interface bodies rejected
 
 ### Phase 4: conformance
 

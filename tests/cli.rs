@@ -4040,55 +4040,6 @@ fixed Main(): integer(4) { return 0; }",
 }
 
 #[test]
-fn missing_interface_value_constant_is_rejected() {
-    let stderr = check_source(
-        "\
-interface IValue
-{
-    public fixed Default: integer(4);
-}
-
-class Box: IValue
-{
-    extension
-    {
-    }
-}
-
-fixed Main(): integer(4) { return 0; }",
-    );
-    assert!(
-        stderr.contains("does not implement interface constant 'Default'"),
-        "{stderr}"
-    );
-}
-
-#[test]
-fn interface_value_constant_static_implementation_is_not_used() {
-    let stderr = check_source(
-        "\
-interface IValue
-{
-    public fixed Default: integer(4);
-}
-
-class Box: IValue
-{
-    extension
-    {
-        public static fixed Default: integer(4) = 5;
-    }
-}
-
-fixed Main(): integer(4) { return 0; }",
-    );
-    assert!(
-        stderr.contains("does not implement interface constant"),
-        "{stderr}"
-    );
-}
-
-#[test]
 fn static_fixed_methods_are_rejected() {
     let stderr = check_source(
         "\
@@ -4108,32 +4059,6 @@ fixed Main(): integer(4) { return 0; }",
     );
     assert!(
         stderr.contains("static fixed method must not exist"),
-        "{stderr}"
-    );
-}
-
-#[test]
-fn private_interface_value_constant_implementation_is_rejected() {
-    let stderr = check_source(
-        "\
-interface IValue
-{
-    public fixed Default: integer(4);
-}
-
-class Box: IValue
-{
-    extension
-    {
-        private fixed Default: integer(4) = 5;
-    }
-}
-
-fixed Main(): integer(4) { return 0; }",
-    );
-    assert!(
-        stderr.contains("does not implement interface constant")
-            || stderr.contains("does not match interface constant"),
         "{stderr}"
     );
 }
@@ -4531,4 +4456,40 @@ fixed Main: () integer(4)
 }",
     );
     assert!(stderr.contains("invalid decimal size N = 3"), "{stderr}");
+}
+
+#[test]
+fn interface_value_constants_are_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+interface IValue
+{
+    public fixed Default: integer(4);
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(
+        stderr.contains("interface value constants were removed"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn modules_in_type_bodies_are_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+class Registry
+{
+    module Helpers
+    {
+    }
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(
+        stderr.contains("modules must not appear in a type declaration body"),
+        "{stderr}"
+    );
 }

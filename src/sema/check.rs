@@ -724,7 +724,12 @@ impl<'a> Sema<'a> {
                 NodeKind::Extension(_) => {
                     self.resolve_extension_declaration(*member, Some(type_id));
                 }
-                NodeKind::Module(_) => {}
+                NodeKind::Module(_) => {
+                    self.error(
+                        self.span_of(*member),
+                        "modules must not appear in a type declaration body (Draft 1.173 §7)",
+                    );
+                }
                 NodeKind::Accessor(_) => {
                     let is_interface = matches!(
                         self.types_of(type_id),
@@ -1016,7 +1021,12 @@ impl<'a> Sema<'a> {
                 | NodeKind::Union(_) => {
                     self.unsupported(self.span_of(member), "nested type declarations");
                 }
-                NodeKind::Module(_) => {}
+                NodeKind::Module(_) => {
+                    self.error(
+                        self.span_of(member),
+                        "modules must not appear in an extension block (Draft 1.173 §7)",
+                    );
+                }
                 _ => {
                     self.error(
                         self.span_of(member),
@@ -2061,25 +2071,10 @@ impl<'a> Sema<'a> {
                     if is_function {
                         self.create_method(member, &declaration, type_id);
                     } else {
-                        let Some(ty_node) = declaration.ty else {
-                            self.error(
-                                self.span_of(member),
-                                "an interface constant requires a type",
-                            );
-                            continue;
-                        };
-                        let Some(ty) = self.resolve_type(ty_node) else {
-                            continue;
-                        };
-                        let Type::Named(interface_index) = self.types_of(type_id) else {
-                            continue;
-                        };
-                        self.result.type_defs[interface_index as usize]
-                            .interface_constants
-                            .push(crate::sema::InterfaceConstantInfo {
-                                name: declaration.name.clone(),
-                                ty,
-                            });
+                        self.error(
+                            self.span_of(member),
+                            "interface value constants were removed in Draft 1.173; interfaces only declare function constants, accessors and operators",
+                        );
                     }
                 }
                 NodeKind::Accessor(_) => {
@@ -2088,7 +2083,12 @@ impl<'a> Sema<'a> {
                 NodeKind::Operator(_) => {
                     self.resolve_operator_declaration(member, Some(type_id));
                 }
-                NodeKind::Module(_) => {}
+                NodeKind::Module(_) => {
+                    self.error(
+                        self.span_of(member),
+                        "modules must not appear in an interface body (Draft 1.173 §7)",
+                    );
+                }
                 NodeKind::Extension(_) => {
                     self.error(
                         self.span_of(member),

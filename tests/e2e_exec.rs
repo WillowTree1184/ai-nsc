@@ -6345,3 +6345,18 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 1);
 }
+
+#[test]
+fn draft_1173_decimal128_literal_precision() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local huge: decimal(16) = 1234567890123456789012345678901234.0;
+    local one: decimal(16) = 1.0;
+    if (huge > one) { return 2; }
+    return 0;
+}";
+    // The coefficient has 34 significant digits, which exceeds i64 but fits
+    // the BID128 coefficient field; it is encoded directly as a constant.
+    assert_eq!(run_program(source), 2);
+}

@@ -8908,6 +8908,9 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         raw: &str,
         bytes: u8,
     ) -> Result<BasicValueEnum<'ctx>, String> {
+        if let Some(constant) = self.decimal_literal_constant(bytes, raw) {
+            return Ok(constant);
+        }
         let raw = raw.trim();
         let (negative, mantissa, exponent) =
             if let Some((mantissa, exponent)) = raw.split_once(['e', 'E']) {
@@ -8950,12 +8953,120 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         Ok(value)
     }
 
+    /// Encodes a decimal literal directly as a BID constant when its
+    /// coefficient fits the target width (Draft 1.173 §3.2, BID).
+    fn decimal_literal_constant(&mut self, bytes: u8, raw: &str) -> Option<BasicValueEnum<'ctx>> {
+        let raw = raw.trim();
+        let (negative, unsigned) = match raw.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (false, raw),
+        };
+        let (mantissa, exponent) = match unsigned.split_once(['e', 'E']) {
+            Some((mantissa, exponent)) => {
+                let exponent: i32 = exponent.parse().ok()?;
+                (mantissa, exponent)
+            }
+            None => (unsigned, 0),
+        };
+        let (integer_part, fraction_part) = mantissa
+            .split_once('.')
+            .map_or((mantissa, ""), |(integer, fraction)| (integer, fraction));
+        let digits = format!("{integer_part}{fraction_part}");
+        let mut digits = digits.trim_start_matches('0').to_string();
+        if digits.is_empty() {
+            return self.decimal_special_or_zero(bytes, negative);
+        }
+        let (precision, coefficient_bits, bias) = match bytes {
+            4 => (7usize, 23u32, 101i32),
+            8 => (16, 53, 398),
+            _ => (34, 113, 6176),
+        };
+        let mut scale = exponent - fraction_part.len() as i32;
+        while digits.len() > precision && digits.ends_with('0') {
+            digits.pop();
+            scale += 1;
+        }
+        if digits.len() > precision {
+            return None;
+        }
+        let coefficient: u128 = digits.parse().ok()?;
+        if coefficient >= (1u128 << coefficient_bits) {
+            return None;
+        }
+        let biased = scale + bias;
+        let max_exponent =
+            (1 << (if bytes == 4 {
+                8
+            } else if bytes == 8 {
+                10
+            } else {
+                14
+            })) - 1;
+        if biased < 0 || biased > max_exponent {
+            return None;
+        }
+        let mut value = ((biased as u128) << coefficient_bits) | coefficient;
+        if negative {
+            value |= 1u128
+                << (if bytes == 4 {
+                    31
+                } else if bytes == 8 {
+                    63
+                } else {
+                    127
+                });
+        }
+        let constant = match bytes {
+            4 => BasicValueEnum::IntValue(self.context.i32_type().const_int(value as u64, false)),
+            8 => BasicValueEnum::IntValue(self.context.i64_type().const_int(value as u64, false)),
+            _ => {
+                let int_type = self.context.i128_type();
+                BasicValueEnum::IntValue(
+                    int_type.const_int_arbitrary_precision(&[value as u64, (value >> 64) as u64]),
+                )
+            }
+        };
+        Some(constant)
+    }
+
+    fn decimal_special_or_zero(
+        &mut self,
+        bytes: u8,
+        negative: bool,
+    ) -> Option<BasicValueEnum<'ctx>> {
+        let int_type = match bytes {
+            4 => self.context.i32_type(),
+            8 => self.context.i64_type(),
+            _ => self.context.i128_type(),
+        };
+        let value = if negative {
+            1u128
+                << (if bytes == 4 {
+                    31
+                } else if bytes == 8 {
+                    63
+                } else {
+                    127
+                })
+        } else {
+            0
+        };
+        Some(BasicValueEnum::IntValue(match bytes {
+            4 => int_type.const_int(value as u64, false),
+            8 => int_type.const_int(value as u64, false),
+            _ => int_type.const_int_arbitrary_precision(&[value as u64, (value >> 64) as u64]),
+        }))
+    }
+
     /// Converts an integer literal to a BID decimal value.
     fn gen_decimal_integer_literal(
         &mut self,
         bytes: u8,
         value: i64,
     ) -> Result<BasicValueEnum<'ctx>, String> {
+        if let Some(constant) = self.decimal_literal_constant(bytes, &value.to_string()) {
+            return Ok(constant);
+        }
         let integer = self.context.i64_type().const_int(value as u64, false);
         let from = if bytes == 16 {
             "__bid128_from_int64"

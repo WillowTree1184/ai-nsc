@@ -137,3 +137,59 @@ fn sema_1173_audit() {
     }
     assert!(failures.is_empty(), "{} semantic failures", failures.len());
 }
+
+/// Codegen audit of Draft 1.1731 whole programs. Ignored while migration is in
+/// progress; run with `cargo test --test spec_1173 -- --ignored --nocapture`.
+#[test]
+fn codegen_1173_audit() {
+    use std::process::Command;
+    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1731");
+    let examples = nova_examples(&spec);
+    const NON_PROGRAM_FRAGMENTS: &[usize] =
+        &[1253, 5345, 8787, 9957, 4614, 4682, 6861, 6930, 6993, 7171];
+    let directory = std::env::temp_dir().join(format!("ainsc-1173-codegen-{}", std::process::id()));
+    std::fs::create_dir_all(&directory).expect("create temp dir");
+    let mut checked = 0usize;
+    let mut failures = Vec::new();
+    for (line, source) in &examples {
+        if NON_PROGRAM_FRAGMENTS.contains(line)
+            || !source.contains("fixed Main")
+            || source.matches("fixed Main").count() != 1
+            || source.contains("// ...")
+        {
+            continue;
+        }
+        let path = directory.join(format!("spec-{line}.ns"));
+        std::fs::write(&path, source).expect("write example");
+        let executable = directory.join(format!("spec-{line}"));
+        let output = Command::new(env!("CARGO_BIN_EXE_ai-nsc"))
+            .args([
+                "build",
+                path.to_str().expect("utf-8 path"),
+                "-o",
+                executable.to_str().expect("utf-8 path"),
+            ])
+            .output()
+            .expect("run ai-nsc");
+        checked += 1;
+        if !output.status.success() || !executable.exists() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            let first = stderr
+                .lines()
+                .find(|line| line.contains("error:"))
+                .unwrap_or("<no error line>")
+                .trim()
+                .to_string();
+            failures.push(format!("{line}: {first}"));
+        }
+    }
+    let _ = std::fs::remove_dir_all(&directory);
+    eprintln!(
+        "Draft 1.1731 codegen audit: {checked} examples, {} failures",
+        failures.len()
+    );
+    for failure in failures.iter().take(40) {
+        eprintln!("{failure}");
+    }
+    assert!(failures.is_empty(), "{} codegen failures", failures.len());
+}

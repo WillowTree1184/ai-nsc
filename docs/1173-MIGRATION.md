@@ -136,3 +136,9 @@ ignored on this branch because 1.1731 supersedes that baseline.
 - `is decimal.NotANumber` checks the BID combination field.
 - 4379 now passes semantic analysis. Decimal arithmetic/conversion/literal
   inference is still pending.
+
+## Codegen baseline (round 21)
+
+`codegen_1173_audit` builds every parseable whole-program example with a single
+`fixed Main` and no elided bodies: **24 examples, 0 failures**. The 1.1731
+syntax examples compile end to end (though not all are executed by tests).

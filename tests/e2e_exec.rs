@@ -6350,3 +6350,20 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 127);
 }
+
+#[test]
+fn draft_1173_decimal_special_values() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local amount: decimal(16) = decimal(16).NotANumber;
+    local infinite: decimal(8) = decimal(8).Infinite;
+    if (amount is decimal(16).NotANumber)
+    {
+        if (infinite is decimal(8).NotANumber) { return 0; }
+        return 1;
+    }
+    return 0;
+}";
+    assert_eq!(run_program(source), 1);
+}

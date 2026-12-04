@@ -4519,3 +4519,16 @@ fixed Main: () integer(4) { return 0; }",
         "{stderr}"
     );
 }
+
+#[test]
+fn decimal_invalid_width_is_rejected() {
+    let stderr = check_source(
+        "\
+fixed Main: () integer(4)
+{
+    local bad: decimal(3);
+    return 0;
+}",
+    );
+    assert!(stderr.contains("invalid decimal size N = 3"), "{stderr}");
+}

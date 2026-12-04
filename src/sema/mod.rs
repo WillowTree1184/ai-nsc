@@ -1133,6 +1133,7 @@ impl SemaResult {
                 };
                 (size, align)
             }
+            Type::Decimal { bytes } => (u64::from(*bytes), u64::from(*bytes)),
             Type::Array {
                 dimensions,
                 element,
@@ -1246,6 +1247,9 @@ impl SemaResult {
             }
             Type::Float { bytes } => {
                 let _ = write!(out, "float({bytes})");
+            }
+            Type::Decimal { bytes } => {
+                let _ = write!(out, "decimal({bytes})");
             }
         }
     }

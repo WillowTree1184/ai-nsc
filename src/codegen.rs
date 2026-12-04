@@ -621,6 +621,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                     self.context.f64_type().into()
                 }
             }
+            Type::Decimal { bytes } => self.int_type(bytes).into(),
             Type::Array {
                 dimensions,
                 element,
@@ -5757,13 +5758,32 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                 self.verbatim_materialize(literal)
             }
             NodeKind::FloatSpecialLiteral(literal) => {
-                let llvm_type = self.llvm_type(self.type_of(node))?.into_float_type();
-                let value = if literal.infinite {
-                    f64::INFINITY
+                if literal.decimal {
+                    let int_type = self.llvm_type(self.type_of(node))?.into_int_type();
+                    let high: u64 = if literal.infinite {
+                        0x7800_0000_0000_0000
+                    } else {
+                        0x7c00_0000_0000_0000
+                    };
+                    let value = match literal.bytes {
+                        4 => int_type.const_int(high >> 32, false),
+                        8 => int_type.const_int(high, false),
+                        _ => {
+                            let shift = int_type.const_int(64, false);
+                            let high_value = int_type.const_int(high, false);
+                            high_value.const_shl(shift)
+                        }
+                    };
+                    Ok(value.into())
                 } else {
-                    f64::NAN
-                };
-                Ok(llvm_type.const_float(value).into())
+                    let llvm_type = self.llvm_type(self.type_of(node))?.into_float_type();
+                    let value = if literal.infinite {
+                        f64::INFINITY
+                    } else {
+                        f64::NAN
+                    };
+                    Ok(llvm_type.const_float(value).into())
+                }
             }
             NodeKind::UninitializedLiteral => {
                 let ty = self.type_of(node);
@@ -9112,12 +9132,46 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                 _ => Err("missing is target type".to_string()),
             },
             IsTarget::FloatSpecial { .. } => {
-                let value = self.gen_expr(is_expression.value)?.into_float_value();
-                let is_nan = self
-                    .builder
-                    .build_float_compare(FloatPredicate::UNO, value, value, "is_not_a_number")
-                    .map_err(|error| format!("cannot compare: {error}"))?;
-                self.boolean_from_i1(is_nan)
+                let value_type = self.type_of(is_expression.value);
+                if let Type::Decimal { bytes } = self.sema.types.get(value_type).clone() {
+                    let value = self.gen_expr(is_expression.value)?.into_int_value();
+                    let int_type = self.llvm_type(value_type)?.into_int_type();
+                    let shift: u64 = match bytes {
+                        4 => 26,
+                        8 => 58,
+                        _ => 122,
+                    };
+                    let combo = self
+                        .builder
+                        .build_right_shift(
+                            value,
+                            int_type.const_int(shift, false),
+                            false,
+                            "decimal_combo",
+                        )
+                        .map_err(|error| format!("cannot extract decimal combo: {error}"))?;
+                    let combo = self
+                        .builder
+                        .build_and(combo, int_type.const_int(0x1f, false), "decimal_nan")
+                        .map_err(|error| format!("cannot mask decimal combo: {error}"))?;
+                    let is_nan = self
+                        .builder
+                        .build_int_compare(
+                            IntPredicate::EQ,
+                            combo,
+                            int_type.const_int(0x1f, false),
+                            "is_decimal_nan",
+                        )
+                        .map_err(|error| format!("cannot compare decimal NaN: {error}"))?;
+                    self.boolean_from_i1(is_nan)
+                } else {
+                    let value = self.gen_expr(is_expression.value)?.into_float_value();
+                    let is_nan = self
+                        .builder
+                        .build_float_compare(FloatPredicate::UNO, value, value, "is_not_a_number")
+                        .map_err(|error| format!("cannot compare: {error}"))?;
+                    self.boolean_from_i1(is_nan)
+                }
             }
         }
     }

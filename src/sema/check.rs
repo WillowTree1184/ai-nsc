@@ -324,8 +324,15 @@ impl<'a> Sema<'a> {
                 Some(self.result.types.float(bytes as u8))
             }
             BasicKind::Decimal => {
-                self.unsupported(span, "decimal(4/8/16) BID types are not implemented yet");
-                None
+                let bytes = basic.size.unwrap_or(16);
+                if !matches!(bytes, 4 | 8 | 16) {
+                    self.error(
+                        span,
+                        format!("invalid decimal size N = {bytes}; expected 4, 8 or 16"),
+                    );
+                    return None;
+                }
+                Some(self.result.types.decimal(bytes as u8))
             }
         }
     }
@@ -9604,20 +9611,20 @@ impl<'a> Sema<'a> {
                 }
             }
             IsTarget::FloatSpecial { bytes } => {
-                let Type::Float {
-                    bytes: value_bytes, ..
-                } = self.types_of(value_type)
-                else {
-                    self.error(
-                        self.span_of(match_node),
-                        "a float special 'is' pattern requires a floating-point value",
-                    );
-                    return;
+                let value_bytes = match self.types_of(value_type) {
+                    Type::Float { bytes } | Type::Decimal { bytes } => bytes,
+                    _ => {
+                        self.error(
+                            self.span_of(match_node),
+                            "a special 'is' pattern requires a floating-point value",
+                        );
+                        return;
+                    }
                 };
                 if value_bytes != *bytes {
                     self.error(
                         self.span_of(match_node),
-                        "the float special 'is' pattern width must match the value",
+                        "the special 'is' pattern width must match the value",
                     );
                     return;
                 }
@@ -9675,15 +9682,27 @@ impl<'a> Sema<'a> {
             }
             NodeKind::BooleanLiteral(_) => Some(TypeId::BOOLEAN),
             NodeKind::FloatSpecialLiteral(literal) => {
-                let ty = self.result.types.float(literal.bytes);
+                let ty = if literal.decimal {
+                    self.result.types.decimal(literal.bytes)
+                } else {
+                    self.result.types.float(literal.bytes)
+                };
                 if let Some(expected) = expected {
-                    if !matches!(
-                        self.types_of(expected),
-                        Type::Float { bytes, .. } if bytes == literal.bytes
-                    ) {
+                    let matches_width = if literal.decimal {
+                        matches!(
+                            self.types_of(expected),
+                            Type::Decimal { bytes, .. } if bytes == literal.bytes
+                        )
+                    } else {
+                        matches!(
+                            self.types_of(expected),
+                            Type::Float { bytes, .. } if bytes == literal.bytes
+                        )
+                    };
+                    if !matches_width {
                         self.error(
                             self.span_of(node),
-                            "a float special value requires the same floating width as its context",
+                            "a special value requires the same floating width as its context",
                         );
                         return None;
                     }
@@ -12273,20 +12292,20 @@ impl<'a> Sema<'a> {
                 }
             }
             IsTarget::FloatSpecial { bytes } => {
-                let Type::Float {
-                    bytes: value_bytes, ..
-                } = self.types_of(value_type)
-                else {
-                    self.error(
-                        self.span_of(node),
-                        "a float special 'is' target requires a floating-point value",
-                    );
-                    return Some(TypeId::BOOLEAN);
+                let value_bytes = match self.types_of(value_type) {
+                    Type::Float { bytes } | Type::Decimal { bytes } => bytes,
+                    _ => {
+                        self.error(
+                            self.span_of(node),
+                            "a special 'is' target requires a floating-point value",
+                        );
+                        return Some(TypeId::BOOLEAN);
+                    }
                 };
                 if value_bytes != *bytes {
                     self.error(
                         self.span_of(node),
-                        "the float special 'is' target width must match the value",
+                        "the special 'is' target width must match the value",
                     );
                 }
                 Some(TypeId::BOOLEAN)

@@ -41,6 +41,11 @@ pub enum Type {
         /// Size in bytes.
         bytes: u8,
     },
+    /// `decimal(N)` (IEEE 754 BID), N ∈ {4,8,16}.
+    Decimal {
+        /// Size in bytes.
+        bytes: u8,
+    },
     /// Fixed-size `array(dims) element`.
     Array {
         /// Dimension sizes, outermost first.
@@ -193,6 +198,11 @@ impl TypeStore {
         self.intern(Type::Float { bytes })
     }
 
+    /// Interns a `decimal` type.
+    pub fn decimal(&mut self, bytes: u8) -> TypeId {
+        self.intern(Type::Decimal { bytes })
+    }
+
     /// Interns a fixed-size array type.
     pub fn array(&mut self, dimensions: Vec<u64>, element: TypeId) -> TypeId {
         // Nested fixed arrays are one array with combined dimensions
@@ -256,6 +266,9 @@ impl TypeStore {
             }
             Type::Float { bytes } => {
                 let _ = write!(out, "float({bytes})");
+            }
+            Type::Decimal { bytes } => {
+                let _ = write!(out, "decimal({bytes})");
             }
             Type::Array {
                 dimensions,

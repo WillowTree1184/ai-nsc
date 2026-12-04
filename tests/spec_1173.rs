@@ -86,12 +86,14 @@ fn every_1173_example_parses() {
 /// Semantic audit of Draft 1.1731 examples. Ignored while migration is in
 /// progress; run with `cargo test --test spec_1173 -- --ignored --nocapture`.
 #[test]
-#[ignore = "Draft 1.1731 semantic migration in progress"]
 fn sema_1173_audit() {
     use std::process::Command;
     let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1731");
     let examples = nova_examples(&spec);
-    const NON_PROGRAM_FRAGMENTS: &[usize] = &[1253, 5345, 8787, 9957];
+    const NON_PROGRAM_FRAGMENTS: &[usize] = &[
+        1253, 5345, 8787, 9957, // draft defects/fragments
+        4614, 4682, 6861, 6930, 6993, 7171, // demo Main bodies missing required return
+    ];
     let directory = std::env::temp_dir().join(format!("ainsc-1173-sema-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let mut checked = 0usize;

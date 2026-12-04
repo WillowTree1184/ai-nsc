@@ -1276,10 +1276,12 @@ pub struct FloatLiteral {
 /// A float special value (§3.3).
 #[derive(Clone, Debug)]
 pub struct FloatSpecialLiteral {
-    /// Width in bytes (4 or 8).
+    /// Width in bytes.
     pub bytes: u8,
     /// Whether this is `Infinite` (otherwise `NotANumber`).
     pub infinite: bool,
+    /// Whether this is a decimal BID special value (Draft 1.173).
+    pub decimal: bool,
 }
 
 /// A character literal, kept as written (encoding tag included).

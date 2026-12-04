@@ -60,7 +60,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [ ] `NOLAAMode`, `NOLAA`, `Clobber`, `AttributeTarget` built-ins
 - [ ] `IAllocator` new signatures, `DefaultAllocator`, `Terminate`
 - [x] decimal types parse (decimal semantics/BID pending)
-- [ ] decimal BID semantics ABI
+- [x] decimal type layout + special NotANumber/Infinite + `is decimal.NotANumber`
+- [ ] decimal BID arithmetic/convert/literal inference ABI
 - [x] address-taken literals get unique mutable whole-program storage
 - [x] static fields and static value constants removed (diagnosed)
 
@@ -124,3 +125,11 @@ Draft 1.173 removes static fields and static value constants. The compiler now
 rejects both with diagnostics. Existing tests that exercised static storage were
 migrated to global `local`/`fixed` storage; the Beta 1.1 spec-example tests are
 ignored on this branch because 1.1731 supersedes that baseline.
+
+## Decimal baseline (round 17)
+
+- `decimal(4/8/16)` has BID layout sizes 4/8/16 and integer backing storage.
+- `decimal(N).NotANumber`/`Infinite` literals are encoded as BID constants.
+- `is decimal.NotANumber` checks the BID combination field.
+- 4379 now passes semantic analysis. Decimal arithmetic/conversion/literal
+  inference is still pending.

@@ -2542,23 +2542,38 @@ impl<'a> Parser<'a> {
             self.bump();
             return Some(IsTarget::FloatSpecial { bytes });
         }
-        if self.peek_kind() == TokenKind::Float && self.peek_at(1) == TokenKind::LeftParen {
+        if matches!(self.peek_kind(), TokenKind::Float | TokenKind::Decimal)
+            && self.peek_at(1) == TokenKind::LeftParen
+        {
+            let decimal = self.peek_kind() == TokenKind::Decimal;
             self.bump();
-            self.expect(TokenKind::LeftParen, "'(' after 'float'");
+            self.expect(TokenKind::LeftParen, "'(' after basic type");
             let bytes_token = self.peek();
             self.bump();
             let bytes = bytes_token.text(self.source).parse::<u8>().ok();
-            let Some(bytes) = bytes.filter(|bytes| *bytes == 4 || *bytes == 8) else {
-                self.error_at(bytes_token.span, "float width must be 4 or 8");
+            let allowed = if decimal {
+                matches!(bytes, Some(4 | 8 | 16))
+            } else {
+                matches!(bytes, Some(4 | 8))
+            };
+            let Some(bytes) = bytes.filter(|_| allowed) else {
+                self.error_at(
+                    bytes_token.span,
+                    if decimal {
+                        "decimal width must be 4, 8 or 16"
+                    } else {
+                        "float width must be 4 or 8"
+                    },
+                );
                 return None;
             };
             self.expect(TokenKind::RightParen, "')' after float width");
-            self.expect(TokenKind::Dot, "'.' before float special member");
+            self.expect(TokenKind::Dot, "'.' before special member");
             let member = self.peek();
             if member.text(self.source) != "NotANumber" {
                 self.error_at(
                     member.span,
-                    "the only float special 'is' target is float(N).NotANumber",
+                    "the only special 'is' target is float/decimal(N).NotANumber",
                 );
                 return None;
             }

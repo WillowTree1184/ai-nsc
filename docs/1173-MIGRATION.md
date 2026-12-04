@@ -1,0 +1,75 @@
+# Draft 1.173 migration (temporary branch)
+
+Branch: `support/local-temp-version`
+Local draft: `local-spec/Draft 1.173.md` (git-ignored)
+Merge gate: do not merge into `main` until the draft is officially released.
+
+## Scope
+
+Draft 1.173 is a breaking revision, not only a memory-model update:
+
+- function definitions use `fixed Name [Generics] ":" FunctionTypeConstructor Block`;
+- function types use `(parameters) ReturnType` (the `function` keyword is gone);
+- pointer types use `&Type` (the `pointer` keyword is gone);
+- array types use `[N] Type`;
+- reference parameters are `&name: Type`;
+- `operator` becomes `operate`, including `operate construct` / `operate destruct`;
+- attributes use `[Attribute(...)]` and replace `assembly with clobber(...)` and the
+  old `NOLAA.*` API;
+- `#if` branches use `[ ... ]` and support `else if`;
+- static fields and interface value constants are removed;
+- literal pooling is reversed (one instance per literal; address-taken literals
+  are writable);
+- memory model: NOLAA moves to §12.1, manual heap is checked but not auto-freed,
+  NOLAA attributes (`Abandon`/`Bind`/`NoDemand`/`Borrow`/`Retain`) replace the API,
+  allocation failure is handled by `IAllocator`/`Terminate`, and
+  `AllocateFailedException`/`DeallocateFailedException` are removed.
+
+## Status
+
+### Phase 1: grammar front end
+
+- [x] new function definition form: `fixed Name: (params) Return { ... }`
+- [x] new function type constructor: `(params) Return`
+- [x] new pointer type constructor: `&T` / `&`
+- [x] new array type constructor: `[N] T`
+- [x] new reference-this parameter: `&this: Type`
+- [ ] `operate` / `operate construct` / `operate destruct`
+- [ ] attributes `[Attribute(...)]`
+- [ ] `[Clobber(...)] assembly` replacing `assembly with clobber(...)`
+- [ ] `#if [ ... ]` and `else if`
+- [ ] remove legacy spellings: `function`, `pointer`, `array(...)`, old fixed form,
+      `operator`, `assembly with clobber`, old `NOLAA.*` API
+
+### Phase 2: memory model
+
+- [ ] NOLAA checks manual heap, never inserts dispose for it
+- [ ] NOLAA-Abandoned warning
+- [ ] attribute modes and `Bind` target/SCC rules
+- [ ] NoDemand/Borrow/Retain linkable parameters and statement NoDemand
+- [ ] `Terminate` semantics (no dtors/finally/trap, exit code)
+- [ ] allocator failure via `IAllocator` + `Terminate`; remove allocation exceptions
+
+### Phase 3: built-ins/ABI/program
+
+- [ ] `NOLAAMode`, `NOLAA`, `Clobber`, `AttributeTarget` built-ins
+- [ ] `IAllocator` new signatures, `DefaultAllocator`, `Terminate`
+- [ ] decimal BID ABI
+- [ ] literal identity/storage rules
+- [ ] static fields and interface value constants removed
+
+### Phase 4: conformance
+
+- [ ] switch spec tests to `local-spec/Draft 1.173.md` (103 examples)
+- [ ] migrate existing test sources to the new syntax
+- [ ] positive/negative/adversarial tests for every clause
+- [ ] remove all legacy grammar; full gates and zero deviations
+
+## Known draft defects to record
+
+- §12.1 says NOLAA must analyze manual heap, §12.2 still says manual heap is not
+  governed by NOLAA.
+- §5.4 introduces global storage period but §12.2's storage table omits it.
+- §15.1 drops `DisposeStatement` and `ManualModifier` rows.
+- §9.2 example has a stray `}` and an invalid bodyless `fixed`.
+- `DefaultAllocator` is defined in §15.2 while §5.6 still says it may be absent.

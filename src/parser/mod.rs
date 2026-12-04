@@ -595,6 +595,63 @@ impl<'a> Parser<'a> {
     pub(crate) fn parse_type(&mut self) -> Option<NodeId> {
         let start_token = self.position;
 
+        // §3.7.1 new array type constructor: `[dim, ...] Element`.
+        if self.at(TokenKind::LeftBracket) {
+            self.bump();
+            let mut dimensions = Vec::new();
+            if !self.at(TokenKind::RightBracket) {
+                loop {
+                    dimensions.push(self.parse_array_dimension()?);
+                    if !self.eat(TokenKind::Comma) {
+                        break;
+                    }
+                }
+            }
+            self.expect(TokenKind::RightBracket, "']' after array dimensions");
+            let element = self.parse_type()?;
+            let span = self.span_between(start_token, self.position);
+            return Some(self.ast.push(
+                span,
+                NodeKind::ArrayType(ArrayType {
+                    dimensions,
+                    element,
+                }),
+            ));
+        }
+
+        // §3.7.2 new pointer type constructor: `&T` / `&`.
+        if self.eat(TokenKind::Ampersand) {
+            let target = if self.at_type_start() {
+                self.parse_type()
+            } else {
+                None
+            };
+            let span = self.span_between(start_token, self.position);
+            return Some(self.ast.push(span, NodeKind::PointerType(target)));
+        }
+
+        // §3.7.3 new function type constructor: `(params) ReturnType`.
+        if self.at(TokenKind::LeftParen) {
+            self.bump();
+            let (parameters, wildcard, calling_convention) = self.parse_parameter_list();
+            self.expect(TokenKind::RightParen, "')' after parameter list");
+            let return_type = if self.at_type_start() {
+                self.parse_type()
+            } else {
+                None
+            };
+            let span = self.span_between(start_token, self.position);
+            return Some(self.ast.push(
+                span,
+                NodeKind::FunctionType(FunctionType {
+                    parameters,
+                    wildcard,
+                    calling_convention,
+                    return_type,
+                }),
+            ));
+        }
+
         if self.eat_forced(TokenKind::Array) {
             self.expect(TokenKind::LeftParen, "'(' after 'array'");
             let mut dimensions = Vec::new();
@@ -785,6 +842,9 @@ impl<'a> Parser<'a> {
                 | TokenKind::Cardinal
                 | TokenKind::Float
                 | TokenKind::Boolean
+                | TokenKind::Ampersand
+                | TokenKind::LeftParen
+                | TokenKind::LeftBracket
         )
     }
 
@@ -833,6 +893,15 @@ impl<'a> Parser<'a> {
         let span = self.peek().span;
         let compile_time = self.eat(TokenKind::Hash);
 
+        // §8.2 new `&name: Type` parameter form.
+        let mut by_ref = false;
+        if self.at(TokenKind::Ampersand)
+            && (self.peek_at(1) == TokenKind::Identifier || self.peek_at(1).is_keyword())
+            && self.peek_at(2) == TokenKind::Colon
+        {
+            self.bump();
+            by_ref = true;
+        }
         let name_ahead = self.at(TokenKind::Identifier) || self.peek_kind().is_keyword();
         let shorthand_ahead = (self.peek_at(1) == TokenKind::LeftBracket
             && self.scan_brackets_then_colon(self.position + 1))
@@ -843,7 +912,6 @@ impl<'a> Parser<'a> {
             name = self.parse_name().map(|(parsed, _)| parsed);
         }
 
-        let mut by_ref = false;
         let ty = if name.is_some()
             && matches!(
                 self.peek_kind(),
@@ -854,7 +922,9 @@ impl<'a> Parser<'a> {
             if name.is_some() {
                 self.expect(TokenKind::Colon, "':' after parameter name");
             }
-            by_ref = self.eat(TokenKind::Ampersand);
+            if !by_ref {
+                by_ref = self.eat(TokenKind::Ampersand);
+            }
             if self.at_type_start() {
                 self.parse_type()
             } else {

@@ -6251,3 +6251,36 @@ fixed Main(): integer(4)
 }";
     assert_eq!(run_program(source), 1);
 }
+
+#[test]
+fn draft_1173_function_type_pointer_and_reference_this_syntax() {
+    let source = "\
+class Node
+{
+    public Next: &Node;
+    public Value: integer(4);
+}
+
+class Counter
+{
+    public Value: integer(4);
+    extension
+    {
+        public fixed Increment: (&this: Counter)
+        {
+            this.Value = this.Value + 1;
+        }
+    }
+}
+
+fixed Main: () integer(4)
+{
+    heap first: Node = Node();
+    heap second: Node = Node();
+    first.Next = &second;
+    local counter: Counter = Counter();
+    counter.Increment();
+    return counter.Value;
+}";
+    assert_eq!(run_program(source), 1);
+}

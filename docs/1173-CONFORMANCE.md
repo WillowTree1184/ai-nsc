@@ -11,10 +11,10 @@ Status: **not merged to `main`**. This report describes the state of the
 | Draft | `local-spec/Draft 1.1731.md` |
 | Branch | `support/local-temp-version` |
 | Merge policy | do not merge to `main` before the draft is officially released |
-| Test count | 487 |
+| Test count | 488 |
 | `cargo fmt --check` | pass |
 | `cargo clippy --all-targets -- -D warnings` | 0 warnings |
-| `cargo test` | 487 passed, 0 failed, 3 ignored (Beta 1.1 spec baseline superseded) |
+| `cargo test` | 488 passed, 0 failed, 3 ignored (Beta 1.1 spec baseline superseded) |
 
 ## Spec example audits
 

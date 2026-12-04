@@ -85,3 +85,27 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 0);
 }
+
+#[test]
+fn terminate_bypasses_catch_and_finally() {
+    // §15.2: Terminate is not a trap exception and does not run finally.
+    let source = "\
+fixed Main: () integer(4)
+{
+    local score: integer(4) = 0;
+    trap
+    {
+        Terminate(7);
+    }
+    catch wildcard
+    {
+        score += 1;
+    }
+    finally
+    {
+        score += 2;
+    }
+    return score;
+}";
+    assert_eq!(run_program(source), 7);
+}

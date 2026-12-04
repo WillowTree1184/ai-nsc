@@ -552,6 +552,30 @@ impl<'a> Parser<'a> {
                 }
                 continue;
             }
+            // Unnamed array parameter expansion: `[Name: Type] Element`.
+            if self.at(TokenKind::LeftBracket)
+                && self.peek_at(1) == TokenKind::Identifier
+                && self.peek_at(2) == TokenKind::Colon
+            {
+                let ty = self.parse_type();
+                parameters.push(LiteralParameter {
+                    compile_time,
+                    name: format!("message{}", parameters.len()),
+                    by_ref: false,
+                    ty,
+                    span,
+                });
+                if !self.eat(TokenKind::Comma) {
+                    break;
+                }
+                if self.at(TokenKind::RightParen) || self.at(TokenKind::Semicolon) {
+                    self.error_here(
+                        "a trailing comma is not allowed in a function literal parameter list",
+                    );
+                    break;
+                }
+                continue;
+            }
             let mut by_ref = false;
             if self.at(TokenKind::Ampersand)
                 && (self.peek_at(1) == TokenKind::Identifier || self.peek_at(1).is_keyword())

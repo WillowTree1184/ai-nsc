@@ -152,3 +152,13 @@ syntax examples compile end to end (though not all are executed by tests).
 - Legacy type spellings were migrated in round 23.
 - Remaining legacy spellings in tests: `operator`, `this: &T` parameters,
   `#if { }` brace branches, `assembly with clobber`, local array shorthand.
+
+## Test-source syntax migration complete (round 25)
+
+- Function definitions, function types, pointer/array types, `operate`, `&this`,
+  local array shorthand, `#if [ ]` branches and `[Clobber] assembly` are now
+  used by the test sources.
+- Type spelling in diagnostics/mangling follows 1.1731:
+  `[N]T`, `&T`, `(params)ret`.
+- Remaining legacy spelling only in an intentional invalid-accessor negative
+  test; parser compatibility syntax still accepted until the final cleanup.

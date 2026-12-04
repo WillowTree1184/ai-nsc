@@ -125,7 +125,7 @@ fn arrays_and_indexes() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local values[3]: integer(4) = { 10, 20, 12 };
+    local values: [3] integer(4) = { 10, 20, 12 };
     local sum: integer(4) = 0;
     for value: integer(4) in values
     {
@@ -210,12 +210,12 @@ structure Vector3
 
     extension
     {
-        public operate construct: (this: &Vector3, x: integer(4), y: integer(4)){
+        public operate construct: (&this: Vector3, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
 
-        public fixed Sum: (this: &Vector3) integer(4)
+        public fixed Sum: (&this: Vector3) integer(4)
         {
             return this.X + this.Y;
         }
@@ -240,15 +240,15 @@ class Counter
 
     extension
     {
-        public operate construct: (this: &Counter, start: integer(4)){
+        public operate construct: (&this: Counter, start: integer(4)){
             this.Count = start;
         }
 
-        public fixed Increment: (this: &Counter){
+        public fixed Increment: (&this: Counter){
             this.Count = this.Count + 1;
         }
 
-        public fixed Value: (this: &Counter) integer(4)
+        public fixed Value: (&this: Counter) integer(4)
         {
             return this.Count;
         }
@@ -274,7 +274,7 @@ structure Pair
 
     extension
     {
-        public operate construct: (this: &Pair, a: integer(4)){
+        public operate construct: (&this: Pair, a: integer(4)){
             this.A = a;
         }
     }
@@ -299,11 +299,11 @@ class Box
 
     extension
     {
-        public operate construct: (this: &Box, value: integer(4)){
+        public operate construct: (&this: Box, value: integer(4)){
             this.Value = value;
         }
 
-        public fixed Get: (this: &Box) integer(4)
+        public fixed Get: (&this: Box) integer(4)
         {
             return this.Value;
         }
@@ -330,7 +330,7 @@ structure Point
 
     extension
     {
-        public fixed Sum: (this: &Point) integer(4)
+        public fixed Sum: (&this: Point) integer(4)
         {
             return this.X + this.Y;
         }
@@ -352,7 +352,7 @@ class Animal
 {
     extension
     {
-        public virtual fixed Sound: (this: &Animal) integer(4)
+        public virtual fixed Sound: (&this: Animal) integer(4)
         {
             return 1;
         }
@@ -363,7 +363,7 @@ class Dog: Animal
 {
     extension
     {
-        public override fixed Sound: (this: &Dog) integer(4)
+        public override fixed Sound: (&this: Dog) integer(4)
         {
             return 2;
         }
@@ -386,7 +386,7 @@ class A
 {
     extension
     {
-        public virtual fixed Value: (this: &A) integer(4)
+        public virtual fixed Value: (&this: A) integer(4)
         {
             return 10;
         }
@@ -397,12 +397,12 @@ class B: A
 {
     extension
     {
-        public override fixed Value: (this: &B) integer(4)
+        public override fixed Value: (&this: B) integer(4)
         {
             return 20;
         }
 
-        public fixed Total: (this: &B) integer(4)
+        public fixed Total: (&this: B) integer(4)
         {
             return base.Value() + this.Value();
         }
@@ -544,8 +544,8 @@ fn interfaces_dispatch_to_the_implementing_class() {
     let source = "\
 interface IShape
 {
-        public fixed Area: (this: &IShape) integer(4);
-        public fixed Corners: (this: &IShape) integer(4);
+        public fixed Area: (&this: IShape) integer(4);
+        public fixed Corners: (&this: IShape) integer(4);
     }
 
 class Square: IShape
@@ -554,9 +554,9 @@ class Square: IShape
 
     extension
     {
-        public operate construct: (this: &Square, side: integer(4)){ this.Side = side; }
-        public fixed Area: (this: &Square) integer(4){ return this.Side * this.Side; }
-        public fixed Corners: (this: &Square) integer(4){ return 4; }
+        public operate construct: (&this: Square, side: integer(4)){ this.Side = side; }
+        public fixed Area: (&this: Square) integer(4){ return this.Side * this.Side; }
+        public fixed Corners: (&this: Square) integer(4){ return 4; }
     }
 }
 
@@ -564,8 +564,8 @@ class Triangle: IShape
 {
     extension
     {
-        public fixed Area: (this: &Triangle) integer(4){ return 6; }
-        public fixed Corners: (this: &Triangle) integer(4){ return 3; }
+        public fixed Area: (&this: Triangle) integer(4){ return 6; }
+        public fixed Corners: (&this: Triangle) integer(4){ return 3; }
     }
 }
 
@@ -585,14 +585,14 @@ fn interface_type_checks_use_rtti() {
     let source = "\
 interface INamed
 {
-        public fixed Id: (this: &INamed) integer(4);
+        public fixed Id: (&this: INamed) integer(4);
     }
 
 class Thing: INamed
 {
     extension
     {
-        public fixed Id: (this: &Thing) integer(4){ return 7; }
+        public fixed Id: (&this: Thing) integer(4){ return 7; }
     }
 }
 
@@ -616,14 +616,14 @@ fn missing_interface_member_is_reported() {
     let source = "\
 interface IShape
 {
-        public fixed Area: (this: &IShape) integer(4);
+        public fixed Area: (&this: IShape) integer(4);
     }
 
 class Broken: IShape
 {
     extension
     {
-        public fixed Perimeter: (this: &Broken) integer(4){ return 0; }
+        public fixed Perimeter: (&this: Broken) integer(4){ return 0; }
     }
 }
 
@@ -648,7 +648,7 @@ structure Point
 
     extension
     {
-        public operate construct: (this: &Point, x: integer(4)){ this.X = x; }
+        public operate construct: (&this: Point, x: integer(4)){ this.X = x; }
         public accessor Value: integer(4) => X { get; set; }
     }
 }
@@ -659,7 +659,7 @@ class Counter
 
     extension
     {
-        public operate construct: (this: &Counter, count: integer(4)){ this.Count = count; }
+        public operate construct: (&this: Counter, count: integer(4)){ this.Count = count; }
         public accessor Value: integer(4)
         {
             get(this: Counter) { return this.Count; }
@@ -693,7 +693,7 @@ class Thing: IThing
 
     extension
     {
-        public operate construct: (this: &Thing, value: integer(4)){ this.Stored = value; }
+        public operate construct: (&this: Thing, value: integer(4)){ this.Stored = value; }
         public accessor Value: integer(4) => Stored { get; set; }
     }
 }
@@ -741,27 +741,27 @@ structure Vec2
 
     extension
     {
-        public operate construct: (this: &Vec2, x: integer(4), y: integer(4)){
+        public operate construct: (&this: Vec2, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
 
-        operator +(left: Vec2, right: Vec2): Vec2
+        operate +(left: Vec2, right: Vec2): Vec2
         {
             return Vec2(left.X + right.X, left.Y + right.Y);
         }
 
-        operator ==(left: Vec2, right: Vec2): boolean
+        operate ==(left: Vec2, right: Vec2): boolean
         {
             return left.X == right.X && left.Y == right.Y;
         }
 
-        operator <(left: Vec2, right: Vec2): boolean
+        operate <(left: Vec2, right: Vec2): boolean
         {
             return left.X < right.X;
         }
 
-        operator -(operand: Vec2): Vec2
+        operate -(operand: Vec2): Vec2
         {
             return Vec2(-operand.X, -operand.Y);
         }
@@ -794,17 +794,17 @@ structure Grid
 
     extension
     {
-        public operate construct: (this: &Grid, a: integer(4), b: integer(4), c: integer(4), d: integer(4)){
+        public operate construct: (&this: Grid, a: integer(4), b: integer(4), c: integer(4), d: integer(4)){
             this.Data[0] = a;
             this.Data[1] = b;
             this.Data[2] = c;
             this.Data[3] = d;
         }
 
-        operator [index: integer(4)]: integer(4)
+        operate [index: integer(4)]: integer(4)
         {
-            get(this: &Grid) { return this.Data[index]; }
-            set(this: &Grid, value: integer(4)) { this.Data[index] = value; }
+            get(&this: Grid) { return this.Data[index]; }
+            set(&this: Grid, value: integer(4)) { this.Data[index] = value; }
         }
     }
 }
@@ -822,7 +822,7 @@ fixed Main: () integer(4)
 fn conversion_operator_handles_casts() {
     let source = "\
 structure Celsius { public Degrees: integer(4); extension {
-    public operate construct: (this: &Celsius, degrees: integer(4)){ this.Degrees = degrees; }
+    public operate construct: (&this: Celsius, degrees: integer(4)){ this.Degrees = degrees; }
 } }
 
 structure Fahrenheit
@@ -831,9 +831,9 @@ structure Fahrenheit
 
     extension
     {
-        public operate construct: (this: &Fahrenheit, degrees: integer(4)){ this.Degrees = degrees; }
+        public operate construct: (&this: Fahrenheit, degrees: integer(4)){ this.Degrees = degrees; }
 
-        operator Fahrenheit(value: Celsius): Fahrenheit
+        operate Fahrenheit(value: Celsius): Fahrenheit
         {
             return Fahrenheit(value.Degrees * 9 / 5 + 32);
         }
@@ -877,7 +877,7 @@ class AppError
 {
     extension
     {
-        public virtual fixed Code: (this: &AppError) integer(4){ return 1; }
+        public virtual fixed Code: (&this: AppError) integer(4){ return 1; }
     }
 }
 
@@ -885,7 +885,7 @@ class NotFound: AppError
 {
     extension
     {
-        public override fixed Code: (this: &NotFound) integer(4){ return 7; }
+        public override fixed Code: (&this: NotFound) integer(4){ return 7; }
     }
 }
 
@@ -1022,7 +1022,7 @@ fn out_of_range_index_raises_catchable_exception() {
 fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
-    local values[3]: integer(4);
+    local values: [3] integer(4);
     values[0] = 1;
     values[1] = 2;
     values[2] = 3;
@@ -1071,27 +1071,27 @@ fixed Main: () integer(4)
     local result: integer(4) = 0;
 
     #if UseExtra
-    {
+    [
         result += 5;
-    }
+    ]
     else
-    {
+    [
         result += 100;
-    }
+    ]
 
     #if Mode == 2
-    {
+    [
         result += 7;
-    }
+    ]
     else
-    {
+    [
         result += 1000;
-    }
+    ]
 
     #if !false && (Mode > 1)
-    {
+    [
         result += 1;
-    }
+    ]
 
     return result;
 }";
@@ -1105,13 +1105,13 @@ fixed Main: () integer(4)
 {
     local result: integer(4) = 1;
     #if false
-    {
+    [
         local broken: boolean = 12345;
-    }
+    ]
     else
-    {
+    [
         result += 2;
-    }
+    ]
     return result;
 }";
     assert_eq!(run_program(source), 3);
@@ -1130,7 +1130,7 @@ structure Box<T>
 
     extension
     {
-        public fixed Get: (this: &Box<T>) T
+        public fixed Get: (&this: Box<T>) T
         {
             return this.Value;
         }
@@ -1175,7 +1175,7 @@ class Box<T>
 
     extension
     {
-        public operate construct: (this: &Box<T>, value: T){
+        public operate construct: (&this: Box<T>, value: T){
             this.Value = value;
         }
     }
@@ -1200,12 +1200,12 @@ structure Box<T>
 
 extension for Box<T>
 {
-    public fixed Get: (this: &Box<T>) T
+    public fixed Get: (&this: Box<T>) T
     {
         return this.Value;
     }
 
-    public fixed Set: (this: &Box<T>, value: T){
+    public fixed Set: (&this: Box<T>, value: T){
         this.Value = value;
     }
 }
@@ -1224,7 +1224,7 @@ fn generic_interface_dispatches_to_the_implementation() {
     let source = "\
 interface IComparable<T>
 {
-        public fixed Compare: (this: &IComparable<T>, other: T) integer(4);
+        public fixed Compare: (&this: IComparable<T>, other: T) integer(4);
     }
 
 class IntBox : IComparable<integer(4)>
@@ -1233,11 +1233,11 @@ class IntBox : IComparable<integer(4)>
 
     extension
     {
-        public operate construct: (this: &IntBox, value: integer(4)){
+        public operate construct: (&this: IntBox, value: integer(4)){
             this.Value = value;
         }
 
-        public fixed Compare: (this: &IntBox, other: integer(4)) integer(4)
+        public fixed Compare: (&this: IntBox, other: integer(4)) integer(4)
         {
             return this.Value - other;
         }
@@ -1267,7 +1267,7 @@ variant Maybe<T>
 
     extension
     {
-        public fixed UnwrapOr: (this: &Maybe<T>, fallback: T) T
+        public fixed UnwrapOr: (&this: Maybe<T>, fallback: T) T
         {
             match this
             {
@@ -1296,7 +1296,7 @@ class Holder<T>
 
     extension
     {
-        public virtual fixed Describe: (this: &Holder<T>) integer(4)
+        public virtual fixed Describe: (&this: Holder<T>) integer(4)
         {
             return 1;
         }
@@ -1307,7 +1307,7 @@ class IntHolder : Holder<integer(4)>
 {
     extension
     {
-        public override fixed Describe: (this: &IntHolder) integer(4)
+        public override fixed Describe: (&this: IntHolder) integer(4)
         {
             return 2;
         }
@@ -1374,14 +1374,14 @@ fn generic_constraint_named_type_accepts_implementations() {
     let source = "\
 interface IValue
 {
-        public fixed Get: (this: &IValue) integer(4);
+        public fixed Get: (&this: IValue) integer(4);
     }
 
 class Thing : IValue
 {
     extension
     {
-        public fixed Get: (this: &Thing) integer(4){ return 5; }
+        public fixed Get: (&this: Thing) integer(4){ return 5; }
     }
 }
 
@@ -1476,13 +1476,13 @@ structure Vec2
 
     extension
     {
-        public operate construct: (this: &Vec2, x: integer(4), y: integer(4)){
+        public operate construct: (&this: Vec2, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
 
-        operator ==(left: Vec2, right: Vec2): boolean { return left.X == right.X; }
-        operator <(left: Vec2, right: Vec2): boolean { return left.X < right.X; }
+        operate ==(left: Vec2, right: Vec2): boolean { return left.X == right.X; }
+        operate <(left: Vec2, right: Vec2): boolean { return left.X < right.X; }
     }
 }
 
@@ -1512,13 +1512,13 @@ structure Vec2
 
     extension
     {
-        public operate construct: (this: &Vec2, x: integer(4), y: integer(4)){
+        public operate construct: (&this: Vec2, x: integer(4), y: integer(4)){
             this.X = x;
             this.Y = y;
         }
 
-        operator ==(left: Vec2, right: Vec2): boolean { return left.X == right.X; }
-        operator <(left: Vec2, right: Vec2): boolean { return left.X < right.X; }
+        operate ==(left: Vec2, right: Vec2): boolean { return left.X == right.X; }
+        operate <(left: Vec2, right: Vec2): boolean { return left.X < right.X; }
     }
 }
 
@@ -1573,7 +1573,7 @@ fn array_pointer_casts_reference_the_same_storage() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local values[3]: integer(4) = { 1, 2, 3 };
+    local values: [3] integer(4) = { 1, 2, 3 };
     local p: &integer(4) = (values as &integer(4));
     p[0] = 42;
     (p as [3] integer(4))[1] = 7;
@@ -1611,7 +1611,7 @@ fn pointer_arithmetic_uses_the_pointee_size() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local values[4]: integer(4) = { 10, 20, 30, 40 };
+    local values: [4] integer(4) = { 10, 20, 30, 40 };
     local first: &integer(4) = (values as &integer(4));
     local second: &integer(4) = first + 1;
     local third: &integer(4) = 1 + second;
@@ -1635,7 +1635,7 @@ class Base
 
     extension
     {
-        public operate construct: (this: &Base, x: integer(4)){
+        public operate construct: (&this: Base, x: integer(4)){
             this.X = x;
         }
     }
@@ -1647,7 +1647,7 @@ class Derived : Base
 
     extension
     {
-        public operate construct: (this: &Derived, y: integer(4)){
+        public operate construct: (&this: Derived, y: integer(4)){
             base.Construct(y * 2);
             this.Y = y;
         }
@@ -1802,7 +1802,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){
+        public operate destruct: (&this: Token){
             destroyed = 1;
         }
     }
@@ -1922,7 +1922,7 @@ fn pointer_compound_assignment_scales_by_the_pointee_size() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local values[4]: integer(4) = { 10, 20, 30, 40 };
+    local values: [4] integer(4) = { 10, 20, 30, 40 };
     local p: &integer(4) = (values as &integer(4));
     p += 2;
     p -= 1;
@@ -1993,7 +1993,7 @@ fn fixed_array_shapes_convert_explicitly() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local words[2]: cardinal(4) = { 7, 0 };
+    local words: [2] cardinal(4) = { 7, 0 };
     local bytes: [4] cardinal(2) = (words as [4] cardinal(2));
     return (bytes[0] as integer(4)) + (bytes[1] as integer(4));
 }";
@@ -2066,7 +2066,7 @@ structure Counter
 
     extension
     {
-        public fixed Bump: (this: &Counter, amount: &integer(4)){
+        public fixed Bump: (&this: Counter, amount: &integer(4)){
             this.Value += amount;
             amount += 1;
         }
@@ -2090,7 +2090,7 @@ fn for_by_reference_bindings_write_the_elements() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local values[3]: integer(4) = { 1, 2, 3 };
+    local values: [3] integer(4) = { 1, 2, 3 };
     for &value: integer(4) in values
     {
         value = value * 10;
@@ -2128,7 +2128,7 @@ fixed FirstByte: (message[length: cardinal(4)]: cardinal(1)) integer(4)
 
 fixed Main: () integer(4)
 {
-    local text[3]: cardinal(1) = { 97, 98, 99 };
+    local text: [3] cardinal(1) = { 97, 98, 99 };
     return FirstByte((text as &cardinal(1)), 3);
 }";
     assert_eq!(run_program(source), 97);
@@ -2289,7 +2289,7 @@ structure Gauge
 
     extension
     {
-        operator ??(value: Gauge): Result<integer(4); integer(4)>
+        operate ??(value: Gauge): Result<integer(4); integer(4)>
         {
             if (value.Count > 0)
             {
@@ -2320,7 +2320,7 @@ class Animal
 {
     extension
     {
-        public virtual fixed Sound: (this: &Animal) integer(4){ return 1; }
+        public virtual fixed Sound: (&this: Animal) integer(4){ return 1; }
     }
 }
 
@@ -2336,20 +2336,20 @@ fixed Main: () integer(4)
     if (value is Object) { score += 4; }
 
     local kinds: integer(4) = 0;
-    #if (Environment.Current.PlatformIs(\"Windows\")) { kinds += 1; }
-    #if (Environment.Current.PlatformIs(\"Linux\")) { kinds += 1; }
-    #if (Environment.Current.PlatformIs(\"MacOS\")) { kinds += 1; }
-    #if (Environment.Current.PlatformIs(\"FreeBSD\")) { kinds += 1; }
+    #if (Environment.Current.PlatformIs(\"Windows\")) [ kinds += 1; ]
+    #if (Environment.Current.PlatformIs(\"Linux\")) [ kinds += 1; ]
+    #if (Environment.Current.PlatformIs(\"MacOS\")) [ kinds += 1; ]
+    #if (Environment.Current.PlatformIs(\"FreeBSD\")) [ kinds += 1; ]
     if (kinds == 1) { score += 8; }
 
     #if (Environment.Current.Platform == PlatformKind.Other)
-    {
+    [
         score += 100;
-    }
+    ]
     else
-    {
+    [
         score += 16;
-    }
+    ]
     return score;
 }";
     assert_eq!(run_program(source), 31);
@@ -2363,17 +2363,17 @@ fixed Double: (value: integer(4)) integer(4)
     return value * 2;
 }
 
-fixed Apply: (f: function(integer(4)) integer(4), value: integer(4)) integer(4)
+fixed Apply: (f: (integer(4)) integer(4), value: integer(4)) integer(4)
 {
     return f(value);
 }
 
 fixed Main: () integer(4)
 {
-    local named: function(integer(4)) integer(4) = Double;
-    local block: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return value * 2; };
-    local inline: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return value + 1; };
-    local inferred: function(integer(4)) integer(4) = (value) integer(4) => { return value * 3; };
+    local named: (integer(4)) integer(4)= Double;
+    local block: (integer(4)) integer(4)= (value: integer(4)) integer(4) => { return value * 2; };
+    local inline: (integer(4)) integer(4)= (value: integer(4)) integer(4) => { return value + 1; };
+    local inferred: (integer(4)) integer(4)= (value) integer(4) => { return value * 3; };
     return Apply(named, 3) + Apply(block, 4) + Apply(inline, 5) + Apply(inferred, 2);
 }";
     // 6 + 8 + 6 + 6
@@ -2385,14 +2385,14 @@ fn statically_impossible_is_checks_and_interface_patterns() {
     let source = "\
 interface INamed
 {
-        public fixed Name: (this: &INamed) integer(4);
+        public fixed Name: (&this: INamed) integer(4);
     }
 
 class Thing : INamed
 {
     extension
     {
-        public fixed Name: (this: &Thing) integer(4){ return 7; }
+        public fixed Name: (&this: Thing) integer(4){ return 7; }
     }
 }
 
@@ -2461,12 +2461,12 @@ structure Point
 
     extension
     {
-        public operate construct: (this: &Point, x: integer(4), y: integer(4) = 0){
+        public operate construct: (&this: Point, x: integer(4), y: integer(4) = 0){
             this.X = x;
             this.Y = y;
         }
 
-        public fixed Move: (this: &Point, dx: integer(4), dy: integer(4) = 1){
+        public fixed Move: (&this: Point, dx: integer(4), dy: integer(4) = 1){
             this.X += dx;
             this.Y += dy;
         }
@@ -2503,11 +2503,11 @@ structure Fahrenheit
 
     extension
     {
-        public operate construct: (this: &Fahrenheit, degrees: integer(4)){
+        public operate construct: (&this: Fahrenheit, degrees: integer(4)){
             this.Degrees = degrees;
         }
 
-        implicitable operator Fahrenheit(value: Celsius): Fahrenheit
+        implicitable operate Fahrenheit(value: Celsius): Fahrenheit
         {
             local degrees: integer(4) = value.Degrees * 9 / 5 + 32;
             return Fahrenheit(degrees);
@@ -2542,8 +2542,8 @@ fixed MakeCounter: (start: integer(4)) () integer(4)
 fixed Main: () integer(4)
 {
     local limit: integer(4) = 3;
-    local adder: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return value + limit; };
-    local doubled: function(integer(4)) integer(4) = (value: integer(4)) integer(4) => { return adder(value) * 2; };
+    local adder: (integer(4)) integer(4)= (value: integer(4)) integer(4) => { return value + limit; };
+    local doubled: (integer(4)) integer(4)= (value: integer(4)) integer(4) => { return adder(value) * 2; };
 
     local counter: () integer(4) = MakeCounter(10);
     local a: integer(4) = counter();
@@ -2616,9 +2616,9 @@ fixed Main: () integer(4)
     NOLAA.Abandon(cell);
     NOLAA.AssumeNoDemandNext(cell);
     NOLAA.Bind(cell, cell);
-    #if (Environment.Current.PlatformIs(\"Linux\")) { score += 4; }
-    #if (Environment.Current.PlatformIs(\"linux\")) { } else { score += 8; }
-    #if (Environment.Current.Platform == PlatformKind.Other) { } else { score += 16; }
+    #if (Environment.Current.PlatformIs(\"Linux\")) [ score += 4; ]
+    #if (Environment.Current.PlatformIs(\"linux\")) [ ] else [ score += 8; ]
+    #if (Environment.Current.Platform == PlatformKind.Other) [ ] else [ score += 16; ]
     return score;
 }";
     assert_eq!(run_program(source), 31);
@@ -2665,7 +2665,7 @@ structure Bag
 
     extension
     {
-        public fixed Add: (this: &Bag, #amount: integer(4)) integer(4)
+        public fixed Add: (&this: Bag, #amount: integer(4)) integer(4)
         {
             this.Total += amount;
             return this.Total;
@@ -2696,7 +2696,7 @@ structure Multiplier
 
     extension
     {
-        operator *(left: Multiplier, #scale: integer(4)): integer(4)
+        operate *(left: Multiplier, #scale: integer(4)): integer(4)
         {
             return left.Factor * scale * 10;
         }
@@ -2771,14 +2771,14 @@ class CounterIterator : IIterator<integer(4)>
 
     extension
     {
-        public fixed Next: (this: &CounterIterator) Optional<integer(4)>
+        public fixed Next: (&this: CounterIterator) Optional<integer(4)>
         {
             if (this.Current >= 3) { return Optional<integer(4)>.Null; }
             this.Current += 1;
             return Optional<integer(4)>.Value(this.Current);
         }
 
-        public fixed Reset: (this: &CounterIterator){ this.Current = 0; }
+        public fixed Reset: (&this: CounterIterator){ this.Current = 0; }
     }
 }
 
@@ -2788,7 +2788,7 @@ class Counter : IIterable<integer(4)>
 
     extension
     {
-        public operate construct: (this: &Counter, iterator: IIterator<integer(4)>){
+        public operate construct: (&this: Counter, iterator: IIterator<integer(4)>){
             this.IteratorValue = iterator;
         }
 
@@ -2833,14 +2833,14 @@ class CounterIterator : IIterator<integer(4)>
 
     extension
     {
-        public fixed Next: (this: &CounterIterator) Optional<integer(4)>
+        public fixed Next: (&this: CounterIterator) Optional<integer(4)>
         {
             if (this.Current >= 5) { return Optional<integer(4)>.Null; }
             this.Current += 1;
             return Optional<integer(4)>.Value(this.Current);
         }
 
-        public fixed Reset: (this: &CounterIterator){ this.Current = 0; }
+        public fixed Reset: (&this: CounterIterator){ this.Current = 0; }
     }
 }
 
@@ -2850,7 +2850,7 @@ class Counter : IIterable<integer(4)>
 
     extension
     {
-        public operate construct: (this: &Counter, iterator: IIterator<integer(4)>){
+        public operate construct: (&this: Counter, iterator: IIterator<integer(4)>){
             this.IteratorValue = iterator;
         }
 
@@ -2909,7 +2909,7 @@ class Animal
 
     extension
     {
-        public operate construct: (this: &Animal, name: integer(4)){ this.Name = name; }
+        public operate construct: (&this: Animal, name: integer(4)){ this.Name = name; }
     }
 }
 
@@ -2917,11 +2917,11 @@ class Cat: Animal
 {
     extension
     {
-        public operate construct: (this: &Cat, name: integer(4)){
+        public operate construct: (&this: Cat, name: integer(4)){
             base.Construct(name);
         }
 
-        public fixed Read: (this: &Cat) integer(4){ return this.Name; }
+        public fixed Read: (&this: Cat) integer(4){ return this.Name; }
     }
 }
 
@@ -2993,8 +2993,8 @@ class Locked
 
     extension
     {
-        public operate construct: (this: &Locked, value: integer(4)){ this.Value = value; }
-        public fixed Read: (this: &Locked) integer(4){ return this.Value; }
+        public operate construct: (&this: Locked, value: integer(4)){ this.Value = value; }
+        public fixed Read: (&this: Locked) integer(4){ return this.Value; }
     }
 }
 
@@ -3058,8 +3058,8 @@ fixed Add: (left: integer(4), right: integer(4); CallingConvention.CDeclaration)
 
 fixed Main: () integer(4)
 {
-    local callback: function(integer(4), integer(4); CallingConvention.CDeclaration) integer(4) = Add;
-    local literal: function(integer(4); CallingConvention.CDeclaration) integer(4) = (value: integer(4); CallingConvention.CDeclaration) integer(4) => { return value * 2; };
+    local callback: (integer(4), integer(4); CallingConvention.CDeclaration) integer(4)= Add;
+    local literal: (integer(4); CallingConvention.CDeclaration) integer(4)= (value: integer(4); CallingConvention.CDeclaration) integer(4) => { return value * 2; };
     return callback(2, 3) + literal(4);
 }";
     assert_eq!(run_program(source), 13);
@@ -3188,9 +3188,9 @@ structure Meter
 
     extension
     {
-        public operate construct: (this: &Meter, value: integer(4)){ this.Value = value; }
-        public fixed Read: (this: &Meter) integer(4){ return this.Value; }
-        operator +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
+        public operate construct: (&this: Meter, value: integer(4)){ this.Value = value; }
+        public fixed Read: (&this: Meter) integer(4){ return this.Value; }
+        operate +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
     }
 }
 
@@ -3237,7 +3237,7 @@ fixed Main: () integer(4)
 #[test]
 fn nested_functions_and_function_pointers() {
     let source = "\
-fixed MakeAdder: (offset: integer(4)) function(integer(4)) integer(4)
+fixed MakeAdder: (offset: integer(4)) (integer(4)) integer(4)
 {
     fixed Add: (value: integer(4)) integer(4)
     {
@@ -3252,8 +3252,8 @@ fixed Main: () integer(4)
     {
         return value + 1;
     }
-    local addTen: function(integer(4)) integer(4) = MakeAdder(10);
-    local functionPointer: &function(integer(4)) integer(4) = &Local;
+    local addTen: (integer(4)) integer(4)= MakeAdder(10);
+    local functionPointer: &(integer(4)) integer(4)= &Local;
     return addTen(2) + (*functionPointer)(3);
 }";
     // (2 + 10) + (3 + 1)
@@ -3316,13 +3316,13 @@ fn top_level_compile_time_blocks_and_if() {
 #{ local limit: integer(4) = 3; }
 
 #if limit > 2
-{
+[
     fixed Bonus: integer(4) = 5;
-}
+]
 else
-{
+[
     fixed Bonus: integer(4) = 50;
-}
+]
 
 fixed Main: () integer(4)
 {
@@ -3386,7 +3386,7 @@ structure Wrap
 
     extension
     {
-        public fixed Echo<T>: (this: &Wrap, value: T) T
+        public fixed Echo<T>: (&this: Wrap, value: T) T
         {
             return value;
         }
@@ -3411,13 +3411,13 @@ fn scoped_operator_symbol_targets() {
     let source = "\
 structure Meter
 {
-    public scoped(operator +, Meter) Value: integer(4);
+    public scoped(operate +, Meter) Value: integer(4);
 
     extension
     {
-        public operate construct: (this: &Meter, value: integer(4)){ this.Value = value; }
-        public fixed Read: (this: &Meter) integer(4){ return this.Value; }
-        operator +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
+        public operate construct: (&this: Meter, value: integer(4)){ this.Value = value; }
+        public fixed Read: (&this: Meter) integer(4){ return this.Value; }
+        operate +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
     }
 }
 
@@ -3447,9 +3447,9 @@ fixed Main: () integer(4)
 #[test]
 fn array_extension_targets_instantiate_per_length_and_element() {
     let source = "\
-extension for array(length: cardinal(4)) T
+extension for [length: cardinal(4)] T
 {
-    public fixed Size: (this: &[length] T) cardinal(4)
+    public fixed Size: (&this: [length] T) cardinal(4)
     {
         return (length as cardinal(4));
     }
@@ -3468,11 +3468,11 @@ fixed Main: () integer(4)
 #[test]
 fn array_extension_accessors_expose_the_bound_length() {
     let source = "\
-extension for array(length: cardinal(4)) T
+extension for [length: cardinal(4)] T
 {
     public accessor Size: cardinal(4)
     {
-        get = (this: &[length] T) cardinal(4) => { return (length as cardinal(4)); }
+        get = (&this: [length] T) cardinal(4) => { return (length as cardinal(4)); }
     }
 }
 
@@ -3489,9 +3489,9 @@ fixed Main: () integer(4)
 #[test]
 fn array_extension_operators_dispatch_to_extensions() {
     let source = "\
-extension for array(length: cardinal(4)) T
+extension for [length: cardinal(4)] T
 {
-    operator +(left: [length] T, right: [length] T): integer(4)
+    operate +(left: [length] T, right: [length] T): integer(4)
     {
         return (length as integer(4)) * 2;
     }
@@ -3518,7 +3518,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
+        public operate destruct: (&this: Token){ destroyed = destroyed + 1; }
     }
 }
 
@@ -3559,7 +3559,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
+        public operate destruct: (&this: Token){ destroyed = destroyed + 1; }
     }
 }
 
@@ -3596,7 +3596,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
+        public operate destruct: (&this: Token){ destroyed = destroyed + 1; }
     }
 }
 
@@ -3628,7 +3628,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
+        public operate destruct: (&this: Token){ destroyed = destroyed + 1; }
     }
 }
 
@@ -3666,7 +3666,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
+        public operate destruct: (&this: Token){ destroyed = destroyed + 1; }
     }
 }
 
@@ -3698,9 +3698,9 @@ fixed Main: () integer(4)
 #[test]
 fn array_extension_operators_support_derived_comparisons() {
     let source = "\
-extension for array(length: cardinal(4)) T
+extension for [length: cardinal(4)] T
 {
-    operator ==(left: [length] T, right: [length] T): boolean
+    operate ==(left: [length] T, right: [length] T): boolean
     {
         return (length as integer(8)) == 3;
     }
@@ -3731,7 +3731,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){ destroyed = destroyed + 1; }
+        public operate destruct: (&this: Token){ destroyed = destroyed + 1; }
     }
 }
 
@@ -3756,7 +3756,7 @@ fixed Main: () integer(4)
 #[test]
 fn external_linkable_symbols_bind_to_library_functions() {
     let source = "\
-linkable(\"abs\") Absolute: function(value: integer(4)) integer(4);
+linkable(\"abs\") Absolute: (value: integer(4)) integer(4);
 
 fixed Main: () integer(4)
 {
@@ -3768,7 +3768,7 @@ fixed Main: () integer(4)
 #[test]
 fn linkable_with_body_exposes_the_given_symbol() {
     let source = "\
-linkable(\"custom_twice\") Twice: function(value: integer(4)) integer(4)
+linkable(\"custom_twice\") Twice: (value: integer(4)) integer(4)
 {
     return value * 2;
 }
@@ -3785,12 +3785,12 @@ fn interfaces_inherit_members_from_base_interfaces() {
     let source = "\
 interface IBase
 {
-        public fixed Id: (this: &IBase) integer(4);
+        public fixed Id: (&this: IBase) integer(4);
     }
 
 interface IDerived: IBase
 {
-        public fixed Name: (this: &IDerived) integer(4);
+        public fixed Name: (&this: IDerived) integer(4);
     }
 
 class Thing: IDerived
@@ -3799,9 +3799,9 @@ class Thing: IDerived
 
     extension
     {
-        public operate construct: (this: &Thing, value: integer(4)){ this.Value = value; }
-        public fixed Id: (this: &Thing) integer(4){ return this.Value; }
-        public fixed Name: (this: &Thing) integer(4){ return this.Value + 100; }
+        public operate construct: (&this: Thing, value: integer(4)){ this.Value = value; }
+        public fixed Id: (&this: Thing) integer(4){ return this.Value; }
+        public fixed Name: (&this: Thing) integer(4){ return this.Value + 100; }
     }
 }
 
@@ -4003,8 +4003,8 @@ structure Flag
 
     extension
     {
-        public operate construct: (this: &Flag, value: boolean){ this.Value = value; }
-        implicitable operator boolean(from: Flag): boolean { return from.Value; }
+        public operate construct: (&this: Flag, value: boolean){ this.Value = value; }
+        implicitable operate boolean(from: Flag): boolean { return from.Value; }
     }
 }
 
@@ -4031,8 +4031,8 @@ class Base
 
     extension
     {
-        public operate construct: (this: &Base, value: integer(4)){ this.Value = value; }
-        public fixed Get: (this: &Base) integer(4){ return this.Value; }
+        public operate construct: (&this: Base, value: integer(4)){ this.Value = value; }
+        public fixed Get: (&this: Base) integer(4){ return this.Value; }
     }
 }
 
@@ -4040,7 +4040,7 @@ class Derived: Base
 {
     extension
     {
-        public operate construct: (this: &Derived, value: integer(4)){ base.Construct(value); }
+        public operate construct: (&this: Derived, value: integer(4)){ base.Construct(value); }
     }
 }
 
@@ -4082,8 +4082,8 @@ structure Meter
 
     extension
     {
-        public operate construct: (this: &Meter, value: integer(4)){ this.Value = value; }
-        operator +(left: Meter, right: Meter): Meter
+        public operate construct: (&this: Meter, value: integer(4)){ this.Value = value; }
+        operate +(left: Meter, right: Meter): Meter
         {
             return Meter(left.Value + right.Value + 100);
         }
@@ -4346,7 +4346,7 @@ structure Pair
 
     extension
     {
-        public operate construct: (this: &Pair, a: integer(4), b: integer(4)){
+        public operate construct: (&this: Pair, a: integer(4), b: integer(4)){
             this.A = a;
             this.B = b;
         }
@@ -4368,7 +4368,7 @@ fn heap_class_instances_support_interface_dispatch() {
     let source = "\
 interface IShape
 {
-        public fixed Area: (this: &IShape) integer(4);
+        public fixed Area: (&this: IShape) integer(4);
     }
 
 class Square: IShape
@@ -4377,8 +4377,8 @@ class Square: IShape
 
     extension
     {
-        public operate construct: (this: &Square, side: integer(4)){ this.Side = side; }
-        public fixed Area: (this: &Square) integer(4){ return this.Side * this.Side; }
+        public operate construct: (&this: Square, side: integer(4)){ this.Side = side; }
+        public fixed Area: (&this: Square) integer(4){ return this.Side * this.Side; }
     }
 }
 
@@ -4439,7 +4439,7 @@ fn array_parameter_expansion_works_in_function_types_and_literals() {
     // §3.6.1/§8.2: `[Name: Type] T` expands to a &plus the binding
     // parameters in function type constructors and function literals.
     let source = "\
-fixed Apply: (handler: function(message[length: cardinal(4)]: cardinal(1)) integer(4)) integer(4)
+fixed Apply: (handler: ([length: cardinal(4)] cardinal(1)) integer(4)) integer(4)
 {
     local bytes: [3] cardinal(1) = \"\\x01\\x02\\x03\";
     return handler((bytes as &cardinal(1)), 3);
@@ -4448,7 +4448,7 @@ fixed Apply: (handler: function(message[length: cardinal(4)]: cardinal(1)) integ
 fixed Main: () integer(4)
 {
     return Apply(
-        (array(length: cardinal(4)) cardinal(1)) integer(4) =>
+        ([length: cardinal(4)] cardinal(1)) integer(4) =>
         {
             return (length as integer(4));
         });
@@ -4521,7 +4521,7 @@ structure Vector3
 
     extension
     {
-        public operate construct: (this: &Vector3, x: float(4), y: float(4), z: float(4)){
+        public operate construct: (&this: Vector3, x: float(4), y: float(4), z: float(4)){
             this.X = x;
             this.Y = y;
             this.Z = z;
@@ -4551,8 +4551,8 @@ structure V
 
     extension
     {
-        public operate construct: (this: &V, x: integer(4)){ this.X = x; }
-        operator +(a: &V, b: &V): V
+        public operate construct: (&this: V, x: integer(4)){ this.X = x; }
+        operate +(a: &V, b: &V): V
         {
             a.X = a.X + b.X;
             return V(a.X);
@@ -4579,8 +4579,8 @@ structure V
 
     extension
     {
-        public operate construct: (this: &V, x: integer(4)){ this.X = x; }
-        operator +(a: &V, b: &V): V
+        public operate construct: (&this: V, x: integer(4)){ this.X = x; }
+        operate +(a: &V, b: &V): V
         {
             a.X = a.X + b.X;
             return V(a.X);
@@ -4623,7 +4623,7 @@ fn directional_ranges_and_inferred_for_bindings_work() {
     let source = "\
 fixed Main: () integer(4)
 {
-    local values[4]: integer(4) = { 1, 2, 3, 4 };
+    local values: [4] integer(4) = { 1, 2, 3, 4 };
     local total: integer(4) = 0;
     for value in values
     {
@@ -4676,9 +4676,9 @@ fixed Main: () integer(4)
 fn lazy_two_phase_forward_fixed_constants_work() {
     let source = "\
 #if Enabled
-{
+[
     fixed Value: integer(4) = 42;
-}
+]
 
 #{
     fixed Enabled: boolean = true;
@@ -4697,9 +4697,9 @@ fn cross_module_lazy_two_phase_forward_bindings_work() {
 module M
 {
 #if Enabled
-{
+[
     fixed Value: integer(4) = 7;
-}
+]
 }
 
 #{ fixed Enabled: boolean = true; }
@@ -4791,14 +4791,14 @@ structure Buffer
 
     extension
     {
-        operator [index: cardinal(4)]: integer(4)
+        operate [index: cardinal(4)]: integer(4)
         {
-            get(this: &Buffer)
+            get(&this: Buffer)
             {
                 return 42;
             }
 
-            set(this: &Buffer, value: integer(4))
+            set(&this: Buffer, value: integer(4))
             {
             }
         }
@@ -4820,7 +4820,7 @@ class Box
 {
     extension
     {
-        operator +(class: Box, other: Box): Box
+        operate +(class: Box, other: Box): Box
         {
             return class;
         }
@@ -4927,7 +4927,7 @@ class Counter
     {
         public accessor Value: integer(4) => Count;
 
-        operator [index: cardinal(4)]: integer(4)
+        operate [index: cardinal(4)]: integer(4)
         {
             get = (this: Counter, index: cardinal(4)) integer(4) => { return this.Items[index]; };
             set = (this: Counter, index: cardinal(4), value: integer(4)) => { this.Items[index] = value; }
@@ -4994,7 +4994,7 @@ class Node
 
     extension
     {
-        public operate destruct: (this: &Node){
+        public operate destruct: (&this: Node){
             destroyed = destroyed + 1;
         }
     }
@@ -5133,7 +5133,7 @@ class Token
 
     extension
     {
-        public operate destruct: (this: &Token){
+        public operate destruct: (&this: Token){
             destroyed = destroyed + 1;
         }
     }
@@ -5214,7 +5214,7 @@ fixed Main: () integer(4)
 {
     local result: integer(4) = 0;
     local value: integer(4) = 7;
-    assembly with clobber(\"memory\", \"cc\")
+    [Clobber(\"memory\")] [Clobber(\"cc\")] assembly
     {
         mov @[result:out], @[value:in]
     }
@@ -5285,7 +5285,7 @@ class Token
 
     extension
     {
-        public operate destruct: (this: &Token){
+        public operate destruct: (&this: Token){
             destroyed = destroyed + 1;
         }
     }
@@ -5315,7 +5315,7 @@ class Token
 
     extension
     {
-        public operate destruct: (this: &Token){
+        public operate destruct: (&this: Token){
             order = order * 10 + 1;
         }
     }
@@ -5345,7 +5345,7 @@ class Token
 
     extension
     {
-        public operate destruct: (this: &Token){
+        public operate destruct: (&this: Token){
             order = order * 10 + 1;
         }
     }
@@ -5417,7 +5417,7 @@ structure Token
 
     extension
     {
-        public operate destruct: (this: &Token){
+        public operate destruct: (&this: Token){
             destroyed = destroyed + 1;
         }
     }
@@ -5695,9 +5695,9 @@ fn function_field_block_initializers_work() {
     let source = "\
 class MyClass
 {
-    public Delegate: function();
+    public Delegate: ();
     public Count: integer(4) = 0;
-    public Inc: function(value: integer(4)) integer(4)
+    public Inc: (value: integer(4)) integer(4)
     {
         return value + 1;
     }
@@ -5729,13 +5729,13 @@ fn global_fixed_constants_can_drive_top_level_conditionals() {
 fixed UseValue: boolean = true;
 
 #if UseValue
-{
+[
     fixed Value: integer(4) = 5;
-}
+]
 else
-{
+[
     fixed Value: integer(4) = 9;
-}
+]
 
 fixed Main: () integer(4){ return Value; }";
     assert_eq!(run_program(source), 5);
@@ -5811,7 +5811,7 @@ class Token
 
     extension
     {
-        public operate construct: (this: &Token, value: integer(4)){
+        public operate construct: (&this: Token, value: integer(4)){
             this.Value = value;
         }
     }
@@ -6087,14 +6087,14 @@ fixed Main: () integer(4)
 {
     local value: float(4) = 1.5;
     local result: float(4) = 0.0;
-    assembly with clobber(\"memory\", \"cc\", \"xmm0\", \"xmm1\")
+    [Clobber(\"memory\")] [Clobber(\"cc\")] [Clobber(\"xmm0\")] [Clobber(\"xmm1\")] assembly
     {
         movss xmm0, @[value:in]
         movss @[result:out], xmm0
     }
     local wide: float(8) = 2.5;
     local wide_result: float(8) = 0.0;
-    assembly with clobber(\"memory\", \"cc\", \"xmm2\", \"xmm3\")
+    [Clobber(\"memory\")] [Clobber(\"cc\")] [Clobber(\"xmm2\")] [Clobber(\"xmm3\")] assembly
     {
         movsd xmm2, @[wide:in]
         movsd @[wide_result:out], xmm2

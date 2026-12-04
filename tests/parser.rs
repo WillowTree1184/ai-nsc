@@ -51,7 +51,7 @@ fn parses_local_definitions_with_shorthands() {
     let ast = parse_ok(
         "fixed Main: () integer(4){\n\
              local a: integer(4) = 1;\n\
-             local b[5]: integer(4);\n\
+             local b: [5] integer(4);\n\
              local c = 2;\n\
              return 0;\n\
          }",
@@ -107,8 +107,8 @@ fn parses_statements_and_expressions() {
 fn parses_array_literals_and_ranges() {
     let ast = parse_ok(
         "fixed Main: () integer(4){\n\
-             local a[6]: integer(4) = { 1, 2, [2: 3], [1..5] };\n\
-             local b[6]: integer(4) = { [0..2..10] };\n\
+             local a: [6] integer(4) = { 1, 2, [2: 3], [1..5] };\n\
+             local b: [6] integer(4) = { [0..2..10] };\n\
              return 0;\n\
          }",
     );
@@ -133,7 +133,7 @@ fn parses_operator_definitions() {
     let ast = parse_ok(
         "class Vector {\n\
              extension {\n\
-                 public operator +(a: Vector, b: Vector): Vector { return a; }\n\
+                 public operate +(a: Vector, b: Vector): Vector { return a; }\n\
              }\n\
          }",
     );

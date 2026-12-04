@@ -453,7 +453,10 @@ impl<'a> Parser<'a> {
     /// Parses leading `[Name(args)]` attributes (Draft 1.173 §5.2).
     fn parse_attribute_list(&mut self) -> Vec<crate::ast::Attribute> {
         let mut attributes = Vec::new();
-        while self.at(TokenKind::LeftBracket) && matches!(self.peek_at(1), TokenKind::Identifier) {
+        while self.at(TokenKind::LeftBracket)
+            && matches!(self.peek_at(1), TokenKind::Identifier)
+            && self.peek_at(2) != TokenKind::Colon
+        {
             let start_token = self.position;
             self.bump(); // '['
             let Some((name, _)) = self.parse_name() else {
@@ -1627,6 +1630,35 @@ impl<'a> Parser<'a> {
     /// Parses an `extension for` target (§3.8.3).
     fn parse_extension_target(&mut self) -> Option<NodeId> {
         let start = self.position;
+        if self.at(TokenKind::LeftBracket) {
+            self.bump();
+            let mut bindings = Vec::new();
+            while !self.at(TokenKind::RightBracket) && !self.at_end() {
+                let (name, _) = self.parse_name()?;
+                self.expect(TokenKind::Colon, "':' in array target binding");
+                let ty = self.parse_type()?;
+                bindings.push((name, ty));
+                if !self.eat(TokenKind::Comma) {
+                    break;
+                }
+            }
+            self.expect(TokenKind::RightBracket, "']' in array target");
+            let parameter = self
+                .parse_single_generic_parameter()
+                .unwrap_or(GenericParameter {
+                    name: "T".to_string(),
+                    constraints: Vec::new(),
+                    span: self.peek().span,
+                });
+            let span = self.span_between(start, self.position);
+            return Some(self.ast.push(
+                span,
+                NodeKind::ExtensionTarget(ExtensionTarget::Array {
+                    bindings,
+                    parameter,
+                }),
+            ));
+        }
         if self.eat_forced(TokenKind::Array) {
             self.expect(TokenKind::LeftParen, "'(' after 'array'");
             let mut bindings = Vec::new();
@@ -1763,14 +1795,16 @@ impl<'a> Parser<'a> {
             return Some(member);
         }
         if self.eat(TokenKind::LeftParen) {
-            // [this : & Type] [, value [: Type]]
+            // [&]this [: & Type] [, value [: Type]] (Draft 1.173 allows the
+            // reference marker before the parameter name).
             while !self.at(TokenKind::RightParen) && !self.at_end() {
+                let leading_ref = self.eat(TokenKind::Ampersand);
                 let Some((parameter_name, _)) = self.parse_name() else {
                     break;
                 };
                 if parameter_name == "this" {
                     self.expect(TokenKind::Colon, "':' after 'this'");
-                    member.this_by_ref = self.eat(TokenKind::Ampersand);
+                    member.this_by_ref = leading_ref || self.eat(TokenKind::Ampersand);
                     member.this_type = self.parse_type();
                 } else if parameter_name == "value" {
                     if self.eat(TokenKind::Colon) {
@@ -2721,7 +2755,7 @@ impl<'a> Parser<'a> {
     fn parse_assembly(&mut self, attributes: &[crate::ast::Attribute]) -> Option<NodeId> {
         let start_token = self.position;
         self.bump(); // assembly
-        let mut clobbers = None;
+        let mut clobbers: Option<Vec<String>> = None;
         for attribute in attributes {
             if attribute.name != "Clobber" {
                 continue;
@@ -2740,7 +2774,18 @@ impl<'a> Parser<'a> {
                     Err(message) => self.error_at(self.ast.span(*argument), message),
                 }
             }
-            clobbers = Some(names);
+            match &mut clobbers {
+                Some(existing) => {
+                    for name in names {
+                        if existing.contains(&name) {
+                            self.error_at(attribute.span, format!("duplicate clobber '{name}'"));
+                        } else {
+                            existing.push(name);
+                        }
+                    }
+                }
+                None => clobbers = Some(names),
+            }
         }
         if self.at(TokenKind::Identifier) && self.token_text(self.peek()) == "with" {
             self.bump();
@@ -2781,7 +2826,18 @@ impl<'a> Parser<'a> {
                 }
             }
             self.expect(TokenKind::RightParen, "')' after clobber list");
-            clobbers = Some(names);
+            match &mut clobbers {
+                Some(existing) => {
+                    for name in names {
+                        if existing.contains(&name) {
+                            self.error_here(format!("duplicate clobber '{name}'"));
+                        } else {
+                            existing.push(name);
+                        }
+                    }
+                }
+                None => clobbers = Some(names),
+            }
         }
         let Some(brace) = self.expect(TokenKind::LeftBrace, "'{' after 'assembly'") else {
             self.synchronize();

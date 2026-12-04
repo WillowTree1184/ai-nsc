@@ -140,7 +140,7 @@ fn operator_accessibility_modifier_is_rejected() {
     let path = directory.join("main.ns");
     std::fs::write(
         &path,
-        "structure Left { public X: integer(4); }\n\nextension for Left\n{\n    public operator +(left: Left, right: Left): Left { return Left(left.X + right.X); }\n}\n\nfixed Main: () integer(4) { return 0; }\n",
+        "structure Left { public X: integer(4); }\n\nextension for Left\n{\n    public operate +(left: Left, right: Left): Left { return Left(left.X + right.X); }\n}\n\nfixed Main: () integer(4) { return 0; }\n",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -314,7 +314,7 @@ fn derived_class_must_declare_a_constructor_for_a_non_trivial_base() {
 class Base
 {
     public X: integer(4);
-    extension { public operate construct: (this: &Base, x: integer(4)){ this.X = x; } }
+    extension { public operate construct: (&this: Base, x: integer(4)){ this.X = x; } }
 }
 class Derived : Base { }
 fixed Main: () integer(4){ return 0; }",
@@ -329,13 +329,13 @@ fn constructor_must_start_by_calling_the_base_constructor() {
 class Base
 {
     public X: integer(4);
-    extension { public operate construct: (this: &Base, x: integer(4)){ this.X = x; } }
+    extension { public operate construct: (&this: Base, x: integer(4)){ this.X = x; } }
 }
 class Derived : Base
 {
     extension
     {
-        public operate construct: (this: &Derived){ this.X = 1; }
+        public operate construct: (&this: Derived){ this.X = 1; }
     }
 }
 fixed Main: () integer(4){ return 0; }",
@@ -499,7 +499,7 @@ fn constant_out_of_bounds_index_warns_without_failing() {
         "\
 fixed Main: () integer(4)
 {
-    local values[3]: integer(4) = { 1, 2, 3 };
+    local values: [3] integer(4) = { 1, 2, 3 };
     return values[5];
 }",
     )
@@ -530,7 +530,7 @@ fn array_pointer_conversion_warns_without_failing() {
         "\
 fixed Main: () integer(4)
 {
-    local values[3]: integer(4) = { 1, 2, 3 };
+    local values: [3] integer(4) = { 1, 2, 3 };
     local p: &integer(4) = (values as &integer(4));
     return (p[1] as integer(4));
 }",
@@ -666,7 +666,7 @@ fn pointer_to_pointer_conversion_warns_without_failing() {
         "\
 fixed Main: () integer(4)
 {
-    local values[2]: integer(4) = { 1, 2 };
+    local values: [2] integer(4) = { 1, 2 };
     local p: &integer(4) = (values as &integer(4));
     local raw: & = (p as &);
     return ((raw as &integer(4))[1] as integer(4));
@@ -692,7 +692,7 @@ fn array_cast_between_different_byte_sizes_is_diagnosed() {
         "\
 fixed Main: () integer(4)
 {
-    local words[2]: cardinal(4) = { 7, 0 };
+    local words: [2] cardinal(4) = { 7, 0 };
     local bytes: [3] cardinal(2) = (words as [3] cardinal(2));
     return (bytes[0] as integer(4));
 }",
@@ -902,8 +902,8 @@ class Secret
 
     extension
     {
-        public operate construct: (this: &Secret){ this.Hidden = 1; }
-        private fixed HiddenMethod: (this: &Secret) integer(4){ return this.Hidden; }
+        public operate construct: (&this: Secret){ this.Hidden = 1; }
+        private fixed HiddenMethod: (&this: Secret) integer(4){ return this.Hidden; }
     }
 }
 
@@ -934,7 +934,7 @@ class Cat: Animal
 {
     extension
     {
-        public fixed Read: (this: &Cat) integer(4){ return this.Name; }
+        public fixed Read: (&this: Cat) integer(4){ return this.Name; }
     }
 }
 
@@ -942,7 +942,7 @@ class Stranger
 {
     extension
     {
-        public fixed Peek: (this: &Stranger, target: Animal) integer(4){ return target.Name; }
+        public fixed Peek: (&this: Stranger, target: Animal) integer(4){ return target.Name; }
     }
 }
 
@@ -961,8 +961,8 @@ class Locked
 
     extension
     {
-        public operate construct: (this: &Locked, value: integer(4)){ this.Value = value; }
-        public fixed TryChange: (this: &Locked){ this.Value = 9; }
+        public operate construct: (&this: Locked, value: integer(4)){ this.Value = value; }
+        public fixed TryChange: (&this: Locked){ this.Value = 9; }
     }
 }
 
@@ -986,7 +986,7 @@ class Container
 
     extension
     {
-        private fixed Hidden: (this: &Container) integer(4){ return 0; }
+        private fixed Hidden: (&this: Container) integer(4){ return 0; }
     }
 }
 
@@ -1138,7 +1138,7 @@ fn top_level_compile_time_variables_cross_files() {
     std::fs::write(&first, "#{ local seed: integer(4) = 7; }").expect("write first");
     std::fs::write(
         &second,
-        "#if seed > 3\n{\n    fixed Value: integer(4) = 41;\n}\nelse\n{\n    fixed Value: integer(4) = 99;\n}\n\nfixed Main: () integer(4)\n{\n    return Value + seed;\n}",
+        "#if seed > 3\n[\n    fixed Value: integer(4) = 41;\n]\nelse\n[\n    fixed Value: integer(4) = 99;\n]\n\nfixed Main: () integer(4)\n{\n    return Value + seed;\n}",
     )
     .expect("write second");
     let output = ai_nsc()
@@ -1211,7 +1211,7 @@ structure Wrap
 {
     extension
     {
-        public fixed Echo<T>: (this: &Wrap, value: T) T{ return value; }
+        public fixed Echo<T>: (&this: Wrap, value: T) T{ return value; }
     }
 }
 
@@ -1230,12 +1230,12 @@ fn scoped_operator_symbol_targets_restrict_other_operators() {
         "\
 structure Num
 {
-    public scoped(operator -) Value: integer(4);
+    public scoped(operate -) Value: integer(4);
 
     extension
     {
-        operator -(left: Num, right: Num): Num { return Num(); }
-        operator +(left: Num, right: Num): integer(4) { return left.Value; }
+        operate -(left: Num, right: Num): Num { return Num(); }
+        operate +(left: Num, right: Num): integer(4) { return left.Value; }
     }
 }
 
@@ -1518,9 +1518,9 @@ fn early_dispose_with_a_still_reachable_alias_warns() {
 fn array_target_bindings_must_be_cardinal() {
     let stderr = check_source(
         "\
-extension for array(length: integer(4)) T
+extension for [length: integer(4)] T
 {
-    public fixed Size: (this: &[length] T) cardinal(4)
+    public fixed Size: (&this: [length] T) cardinal(4)
     {
         return (length as cardinal(4));
     }
@@ -1551,7 +1551,7 @@ fn external_linkable_declarations_use_the_decoded_symbol() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "linkable(\"abs\") Absolute: function(value: integer(4)) integer(4);\n\nfixed Main: () integer(4)\n{\n    return Absolute(-1);\n}",
+        "linkable(\"abs\") Absolute: (value: integer(4)) integer(4);\n\nfixed Main: () integer(4)\n{\n    return Absolute(-1);\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -1599,7 +1599,7 @@ fn linkable_calls_abandon_nolaa_analysis_with_a_never_disposed_warning() {
     let path = directory.join("program.ns");
     std::fs::write(
         &path,
-        "linkable(\"consume\") Consume: function(value: Token);\n\nclass Token\n{\n    public Value: integer(4);\n}\n\nfixed Main: () integer(4)\n{\n    heap token: Token = Token();\n    token.Value = 1;\n    Consume(token);\n    return 0;\n}",
+        "linkable(\"consume\") Consume: (value: Token);\n\nclass Token\n{\n    public Value: integer(4);\n}\n\nfixed Main: () integer(4)\n{\n    heap token: Token = Token();\n    token.Value = 1;\n    Consume(token);\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -1710,8 +1710,8 @@ class Box
 
     extension
     {
-        public operate construct: (this: &Box, value: integer(4)){ this.Value = value; }
-        public fixed Get: (this: &Box) integer(4){ return this.Value; }
+        public operate construct: (&this: Box, value: integer(4)){ this.Value = value; }
+        public fixed Get: (&this: Box) integer(4){ return this.Value; }
     }
 }
 
@@ -1834,8 +1834,8 @@ class Box
 
     extension
     {
-        public operate construct: (this: &Box, value: integer(4)){ this.Value = value; }
-        public fixed Get: (this: &Box) integer(4){ return this.Value; }
+        public operate construct: (&this: Box, value: integer(4)){ this.Value = value; }
+        public fixed Get: (&this: Box) integer(4){ return this.Value; }
     }
 }
 
@@ -1983,7 +1983,7 @@ fn compiler_api_is_restricted_to_compile_time_contexts() {
     );
     assert!(
         sizeof_direct.contains("through '#(...)' or '#if'"),
-        "{sizeof_direct}"
+        "[sizeof_direct]"
     );
     let platform_direct = check_source(
         "fixed Main: () integer(4)\n{\n    if (Environment.Current.PlatformIs(\"Linux\")) { return 1; }\n    return 0;\n}",
@@ -1997,7 +1997,7 @@ fn compiler_api_is_restricted_to_compile_time_contexts() {
     );
     assert!(
         compiler_direct.contains("through '#(...)' or '#if'"),
-        "{compiler_direct}"
+        "[compiler_direct]"
     );
 }
 
@@ -2186,7 +2186,7 @@ structure Vector3
 
     extension
     {
-        public operate construct: (this: &Vector3, x: float(4), y: float(4), z: float(4)){
+        public operate construct: (&this: Vector3, x: float(4), y: float(4), z: float(4)){
             this.X = x;
             this.Y = y;
             this.Z = z;
@@ -2250,8 +2250,8 @@ structure V
 
     extension
     {
-        public operate construct: (this: &V, x: integer(4)){ this.X = x; }
-        operator +(a: &V, b: &V): V { return V(a.X + b.X); }
+        public operate construct: (&this: V, x: integer(4)){ this.X = x; }
+        operate +(a: &V, b: &V): V { return V(a.X + b.X); }
     }
 }
 
@@ -2531,8 +2531,8 @@ fn lazy_two_phase_rejects_local_forward_dependencies() {
     let stderr = check_source(
         "\
 #if Enabled
-{
-}
+[
+]
 
 #{
     local Enabled: boolean = true;
@@ -2549,14 +2549,14 @@ fn lazy_two_phase_reports_mutual_forward_dependencies() {
     let stderr = check_source(
         "\
 #if A
-{
+[
     #{ fixed B: boolean = true; }
-}
+]
 
 #if B
-{
+[
     #{ fixed A: boolean = true; }
-}",
+]",
     );
     assert!(stderr.contains("cannot make progress"), "{stderr}");
 }
@@ -2567,8 +2567,8 @@ fn compile_time_if_inside_a_block_must_settle_immediately() {
         "\
 #{
     #if Later
-    {
-    }
+    [
+    ]
 }
 
 #{
@@ -2577,7 +2577,7 @@ fn compile_time_if_inside_a_block_must_settle_immediately() {
     );
     assert!(
         stderr.contains("'#if' condition must be a compile-time constant"),
-        "{stderr}"
+        "[stderr]"
     );
 }
 
@@ -2588,8 +2588,8 @@ fn top_level_compile_time_expression_statements_are_accepted() {
 #(1 + 2);
 
 #if 1 == 1
-{
-}
+[
+]
 
 fixed Main: () integer(4)
 {
@@ -2657,13 +2657,13 @@ fn platform_queries_answer_the_selected_target() {
         &path,
         "\
 #if Environment.Target.PlatformIs(\"Windows\")
-{
+[
     #{ Compiler.LogError(\"windows target\"); }
-}
+]
 else
-{
+[
     #{ Compiler.LogError(\"non-windows target\"); }
-}
+]
 
 fixed Main: () integer(4)
 {
@@ -2688,13 +2688,13 @@ fixed Main: () integer(4)
         &other_path,
         "\
 #if Environment.Target.Platform == PlatformKind.Other
-{
+[
     #{ Compiler.LogError(\"other target\"); }
-}
+]
 else
-{
+[
     #{ Compiler.LogError(\"named target\"); }
-}
+]
 
 fixed Main: () integer(4)
 {
@@ -2733,11 +2733,11 @@ fixed Main: () integer(4)
 fn array_extension_index_accessors_are_rejected() {
     let stderr = check_source(
         "\
-extension for array(length: cardinal(4)) T
+extension for [length: cardinal(4)] T
 {
-    operator [index: cardinal(4)]: T
+    operate [index: cardinal(4)]: T
     {
-        get(this: &[length] T) { }
+        get = (&this: [length] T) => { }
     }
 }
 
@@ -3169,9 +3169,9 @@ fn environment_queries_report_host_and_target_facts() {
     let current = check_source(
         "\
 #if Environment.Current.PlatformIs(\"Linux\")
-{
+[
     #{ Compiler.LogError(\"current linux\"); }
-}
+]
 
 fixed Main: () integer(4)
 {
@@ -3182,9 +3182,9 @@ fixed Main: () integer(4)
     let host = check_source(
         "\
 #if Environment.Host.ArchitectureIs(\"X86_64\")
-{
+[
     #{ Compiler.LogError(\"host x86_64\"); }
-}
+]
 
 fixed Main: () integer(4)
 {
@@ -3195,13 +3195,13 @@ fixed Main: () integer(4)
     let target = check_source(
         "\
 #if Environment.Target.PlatformIs(\"Windows\")
-{
+[
     #{ Compiler.LogError(\"target windows\"); }
-}
+]
 else
-{
+[
     #{ Compiler.LogError(\"not windows\"); }
-}
+]
 
 fixed Main: () integer(4)
 {
@@ -3223,9 +3223,9 @@ fixed Main: () integer(4)
         &path,
         "\
 #if Environment.Target.ArchitectureIs(\"Arm64\")
-{
+[
     #{ Compiler.LogError(\"arm64 target\"); }
-}
+]
 
 fixed Main: () integer(4)
 {
@@ -3288,7 +3288,7 @@ fixed Main: () integer(4)
 fixed Main: () integer(4)
 {
     local value: integer(4) = 1;
-    assembly with clobber(\"memory\", \"memory\") { mov @[value:out], 0 }
+    [Clobber(\"memory\")] [Clobber(\"memory\")] assembly { mov @[value:out], 0 }
     return 0;
 }",
     );
@@ -3349,9 +3349,9 @@ fn environment_value_queries_are_compile_time_constants() {
     let platform = check_source(
         "\
 #if Environment.Current.Platform == PlatformKind.Linux
-{
+[
     #{ Compiler.LogError(\"linux kind\"); }
-}
+]
 
 fixed Main: () integer(4){ return 0; }",
     );
@@ -3359,9 +3359,9 @@ fixed Main: () integer(4){ return 0; }",
     let architecture = check_source(
         "\
 #if Environment.Current.Architecture == ArchitectureKind.X86_64
-{
+[
     #{ Compiler.LogError(\"x86_64 kind\"); }
-}
+]
 
 fixed Main: () integer(4){ return 0; }",
     );
@@ -3369,9 +3369,9 @@ fixed Main: () integer(4){ return 0; }",
     let kind = check_source(
         "\
 #if Environment.Kind == EnvironmentKind.Target
-{
+[
     #{ Compiler.LogError(\"target kind\"); }
-}
+]
 
 fixed Main: () integer(4){ return 0; }",
     );
@@ -3379,13 +3379,13 @@ fixed Main: () integer(4){ return 0; }",
     let other_name = check_source(
         "\
 #if Environment.Target.PlatformIs(\"Other\")
-{
+[
     #{ Compiler.LogError(\"other named\"); }
-}
+]
 else
-{
+[
     #{ Compiler.LogError(\"other unnamed\"); }
-}
+]
 
 fixed Main: () integer(4){ return 0; }",
     );
@@ -3514,21 +3514,21 @@ fixed Plain: (value: integer(4)) integer(4)
 
 fixed Main: () integer(4)
 {
-    local plain: function(integer(4)) integer(4) = Plain;
-    local compile_time: function(#integer(4)) integer(4) = plain;
+    local plain: (integer(4)) integer(4)= Plain;
+    local compile_time: (#integer(4)) integer(4)= plain;
     return compile_time(1);
 }",
     );
     assert!(
-        mismatch.contains("expected 'function(#integer(4))integer(4)'"),
+        mismatch.contains("expected '(#integer(4))integer(4)'"),
         "{mismatch}"
     );
     let same = check_source_ok(
         "\
 fixed Main: () integer(4)
 {
-    local first: function(#integer(4)) integer(4);
-    local second: function(#integer(4)) integer(4) = first;
+    local first: (#integer(4)) integer(4);
+    local second: (#integer(4)) integer(4)= first;
     return 0;
 }",
     );
@@ -3793,7 +3793,7 @@ class Helper
 {
     extension
     {
-        public fixed Release: (this: &Helper, token: Token) integer(4)
+        public fixed Release: (&this: Helper, token: Token) integer(4)
         {
             dispose token;
             return 0;

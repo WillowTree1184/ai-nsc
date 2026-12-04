@@ -274,14 +274,14 @@ impl TypeStore {
                 dimensions,
                 element,
             } => {
-                out.push_str("array(");
+                out.push('[');
                 for (index, dimension) in dimensions.iter().enumerate() {
                     if index > 0 {
                         out.push(',');
                     }
                     let _ = write!(out, "{dimension}");
                 }
-                out.push(')');
+                out.push(']');
                 self.write_spelling(*element, out);
             }
             Type::Vla { element, .. } => {
@@ -289,7 +289,7 @@ impl TypeStore {
                 self.write_spelling(*element, out);
             }
             Type::Pointer { target } => {
-                out.push_str("pointer");
+                out.push('&');
                 if let Some(target) = target {
                     self.write_spelling(*target, out);
                 }
@@ -301,7 +301,7 @@ impl TypeStore {
                 calling_convention,
                 return_type,
             } => {
-                out.push_str("function(");
+                out.push('(');
                 for (index, parameter) in parameters.iter().enumerate() {
                     if index > 0 {
                         out.push(',');
@@ -429,9 +429,9 @@ mod tests {
         let integer = types.integer(true, 4);
         let array = types.array(vec![3], integer);
         assert_eq!(types.spelling(integer), "integer(4)");
-        assert_eq!(types.spelling(array), "array(3)integer(4)");
+        assert_eq!(types.spelling(array), "[3]integer(4)");
         let pointer = types.pointer(Some(integer));
-        assert_eq!(types.spelling(pointer), "pointerinteger(4)");
+        assert_eq!(types.spelling(pointer), "&integer(4)");
         let function = types.function(
             vec![integer],
             vec![(false, false)],
@@ -439,6 +439,6 @@ mod tests {
             None,
             Some(integer),
         );
-        assert_eq!(types.spelling(function), "function(integer(4))integer(4)");
+        assert_eq!(types.spelling(function), "(integer(4))integer(4)");
     }
 }

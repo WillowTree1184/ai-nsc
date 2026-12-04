@@ -1186,14 +1186,14 @@ impl SemaResult {
                 dimensions,
                 element,
             } => {
-                out.push_str("array(");
+                out.push('[');
                 for (position, dimension) in dimensions.iter().enumerate() {
                     if position > 0 {
                         out.push(',');
                     }
                     let _ = write!(out, "{dimension}");
                 }
-                out.push(')');
+                out.push(']');
                 self.write_spelling(*element, out);
             }
             Type::Vla { element, .. } => {
@@ -1201,7 +1201,7 @@ impl SemaResult {
                 self.write_spelling(*element, out);
             }
             Type::Pointer { target } => {
-                out.push_str("pointer");
+                out.push('&');
                 if let Some(target) = target {
                     self.write_spelling(*target, out);
                 }
@@ -1213,7 +1213,7 @@ impl SemaResult {
                 calling_convention,
                 return_type,
             } => {
-                out.push_str("function(");
+                out.push('(');
                 for (position, parameter) in parameters.iter().enumerate() {
                     if position > 0 {
                         out.push(',');

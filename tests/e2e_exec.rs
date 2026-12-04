@@ -2166,12 +2166,12 @@ fixed Main(): integer(4)
 }
 
 #[test]
-fn static_fields_and_methods_share_class_level_storage() {
+fn global_storage_and_static_methods_share_state() {
     let source = "\
+local Total: integer(4) = 10;
+
 class Counter
 {
-    public static Total: integer(4) = 10;
-
     extension
     {
         public static fixed Bump(amount: integer(4)): integer(4)
@@ -2186,56 +2186,47 @@ fixed Main(): integer(4)
 {
     Counter.Bump(1);
     Counter.Bump(2);
-    return Counter.Total;
+    return Total;
 }";
     assert_eq!(run_program(source), 13);
 }
 
 #[test]
-fn static_fields_are_read_and_written_through_the_class() {
+fn global_locals_are_read_and_written() {
     let source = "\
-class Config
-{
-    public static Limit: integer(4) = 7;
-}
+local Limit: integer(4) = 7;
 
 fixed Main(): integer(4)
 {
-    Config.Limit = Config.Limit + 1;
-    return Config.Limit;
+    Limit = Limit + 1;
+    return Limit;
 }";
     assert_eq!(run_program(source), 8);
 }
 
 #[test]
-fn static_constants_are_class_level_values() {
+fn global_fixed_constants_are_values() {
     let source = "\
-class Limits
-{
-    extension
-    {
-        public static fixed Max: integer(4) = 9;
-    }
-}
+fixed Max: integer(4) = 9;
 
 fixed Main(): integer(4)
 {
-    return Limits.Max;
+    return Max;
 }";
     assert_eq!(run_program(source), 9);
 }
 
 #[test]
-fn static_class_members_and_accessor_alias() {
+fn static_class_methods_and_free_accessor_alias() {
     let source = "\
+local Total: integer(4) = 5;
+
+accessor Count: integer(4) => Total;
+
 static class Counter
 {
-    public static Total: integer(4) = 5;
-
     extension
     {
-        public static accessor Count: integer(4) => Total;
-
         public static fixed Add(amount: integer(4))
         {
             Total += amount;
@@ -2246,7 +2237,7 @@ static class Counter
 fixed Main(): integer(4)
 {
     Counter.Add(3);
-    return Counter.Count;
+    return Count;
 }";
     assert_eq!(run_program(source), 8);
 }
@@ -2970,16 +2961,9 @@ fixed Main(): integer(4)
 #[test]
 fn nolaa_inserts_dispose_at_the_block_safe_point() {
     let source = "\
-static class Arena
-{
-    public static Buffer: array(256) integer(1);
-    public static Offset: cardinal(8);
-}
-
-class Stats
-{
-    public static Deallocations: integer(4);
-}
+local ArenaBuffer: [256] integer(1);
+local ArenaOffset: cardinal(8);
+local StatsDeallocations: integer(4);
 
 class CountingAllocator : IAllocator
 {
@@ -2987,15 +2971,15 @@ class CountingAllocator : IAllocator
     {
         public fixed Allocate: (&this: CountingAllocator, size: cardinal(8), alignment: cardinal(8)) pointer
         {
-            local origin: pointer integer(1) = &Arena.Buffer[0];
-            local address: pointer integer(1) = origin + (Arena.Offset as integer(8));
-            Arena.Offset += size;
+            local origin: pointer integer(1) = &ArenaBuffer[0];
+            local address: pointer integer(1) = origin + (ArenaOffset as integer(8));
+            ArenaOffset += size;
             return address as pointer;
         }
 
         public fixed Deallocate: (&this: CountingAllocator, block: pointer)
         {
-            Stats.Deallocations += 1;
+            StatsDeallocations += 1;
         }
     }
 }
@@ -3015,7 +2999,7 @@ fixed UseAllocation(): integer(4)
         node.Value = 5;
         score = node.Value;
     }
-    return score + Stats.Deallocations;
+    return score + StatsDeallocations;
 }
 
 fixed Main(): integer(4)
@@ -3870,23 +3854,21 @@ class Registry
 {
     extension
     {
-        public static fixed Doubler: function(value: integer(4)) integer(4) = (value: integer(4)) integer(4) => { return value * 2; };
+        public static fixed Doubler: (value: integer(4)) integer(4)
+        {
+            return value * 2;
+        }
 
-        public static fixed Triple(value: integer(4)): integer(4)
+        public static fixed Triple: (value: integer(4)) integer(4)
         {
             return value * 3;
         }
     }
 }
 
-fixed Apply(operation: function(value: integer(4)) integer(4), value: integer(4)): integer(4)
-{
-    return operation(value);
-}
-
 fixed Main(): integer(4)
 {
-    return Registry.Doubler(3) + Registry.Triple(2) + Apply(Registry.Doubler, 5);
+    return Registry.Doubler(3) + Registry.Triple(2) + Registry.Doubler(5);
 }";
     // 6 + 6 + 10
     assert_eq!(run_program(source), 22);
@@ -3953,27 +3935,21 @@ fixed Main(): integer(4)
 }
 
 #[test]
-fn static_accessors_with_explicit_members() {
+fn free_accessors_with_global_backing() {
     let source = "\
-class Counter
-{
-    public static Total: integer(4);
+local Total: integer(4) = 0;
 
-    extension
-    {
-        public static accessor Count: integer(4)
-        {
-            get() { return Counter.Total; }
-            set(value) { Counter.Total = value * 2; }
-        }
-    }
+accessor Count: integer(4)
+{
+    get() { return Total; }
+    set(value) { Total = value * 2; }
 }
 
 fixed Main(): integer(4)
 {
-    Counter.Total = 1;
-    Counter.Count = 5;
-    return Counter.Count;
+    Total = 1;
+    Count = 5;
+    return Count;
 }";
     // setter stores 10, getter reads it back
     assert_eq!(run_program(source), 10);

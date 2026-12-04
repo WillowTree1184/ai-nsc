@@ -4485,3 +4485,37 @@ fixed Main: () integer(4) { return 0; }",
         "{stderr}"
     );
 }
+
+#[test]
+fn static_fields_are_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+class Config
+{
+    public static Limit: integer(4) = 7;
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("static fields are not allowed"), "{stderr}");
+}
+
+#[test]
+fn static_value_constants_are_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+class Limits
+{
+    extension
+    {
+        public static fixed Max: integer(4) = 9;
+    }
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(
+        stderr.contains("static value constants are not allowed"),
+        "{stderr}"
+    );
+}

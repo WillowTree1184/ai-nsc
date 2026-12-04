@@ -526,6 +526,13 @@ impl<'a> Sema<'a> {
                     // layout (§9.15): it becomes a global initialized by the
                     // launcher.
                     if field.modifiers.static_ {
+                        self.error(
+                            self.span_of(*member),
+                            "static fields are not allowed in Draft 1.173 (§9.14); use a global local variable",
+                        );
+                        continue;
+                    }
+                    if field.modifiers.static_ {
                         let class_name = match self.result.types.get(type_id) {
                             Type::Named(index) => self.result.type_defs[*index as usize]
                                 .qualified_name
@@ -1416,6 +1423,10 @@ impl<'a> Sema<'a> {
     /// Registers a `static fixed` constant (§9.15, §5.3): class-level immutable
     /// storage initialized by the launcher.
     fn create_static_constant(&mut self, node: NodeId, declaration: &FixedDecl, owner: TypeId) {
+        self.error(
+            self.span_of(node),
+            "static value constants are not allowed in Draft 1.173 (§9.14); use a global fixed value",
+        );
         let Some(ty_node) = declaration.ty else {
             self.error(self.span_of(node), "a static constant requires a type");
             return;

@@ -62,7 +62,7 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] decimal types parse (decimal semantics/BID pending)
 - [ ] decimal BID semantics ABI
 - [x] address-taken literals get unique mutable whole-program storage
-- [ ] static fields and interface value constants removed
+- [x] static fields and static value constants removed (diagnosed)
 
 ### Phase 4: conformance
 
@@ -117,3 +117,10 @@ example with `ai-nsc check`:
 - Width-elided float `is` targets (`float.NotANumber`) are now parsed.
 
 Next: implement decimal BID, then remove static fields, then re-run the audit.
+
+## Static fields removal (round 16)
+
+Draft 1.173 removes static fields and static value constants. The compiler now
+rejects both with diagnostics. Existing tests that exercised static storage were
+migrated to global `local`/`fixed` storage; the Beta 1.1 spec-example tests are
+ignored on this branch because 1.1731 supersedes that baseline.

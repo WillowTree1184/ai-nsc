@@ -842,51 +842,6 @@ impl<'a> Parser<'a> {
 
     /// Parses an identifier-definition shorthand type (§2.5). The caller has
     /// already consumed the name and optional generic parameters.
-    fn parse_shorthand_type(&mut self) -> Option<NodeId> {
-        let start = self.position;
-        if self.eat(TokenKind::LeftParen) {
-            let (parameters, wildcard, calling_convention) = self.parse_parameter_list();
-            self.expect(TokenKind::RightParen, "')' after parameter list");
-            let return_type = if self.eat(TokenKind::Colon) {
-                self.parse_type()
-            } else {
-                None
-            };
-            let span = self.span_between(start, self.position);
-            return Some(self.ast.push(
-                span,
-                NodeKind::FunctionType(FunctionType {
-                    parameters,
-                    wildcard,
-                    calling_convention,
-                    return_type,
-                }),
-            ));
-        }
-        if self.eat(TokenKind::LeftBracket) {
-            let mut dimensions = Vec::new();
-            loop {
-                dimensions.push(self.parse_array_dimension()?);
-                if !self.eat(TokenKind::Comma) {
-                    break;
-                }
-            }
-            self.expect(TokenKind::RightBracket, "']' after array dimensions");
-            self.expect(TokenKind::Colon, "array shorthand requires ': Type'");
-            let element = self.parse_type()?;
-            let span = self.span_between(start, self.position);
-            return Some(self.ast.push(
-                span,
-                NodeKind::ArrayType(ArrayType {
-                    dimensions,
-                    element,
-                }),
-            ));
-        }
-        self.error_here("expected '(' or '[' to start a definition shorthand");
-        None
-    }
-
     /// Whether the current token can start a type.
     pub(crate) fn at_type_start(&self) -> bool {
         matches!(
@@ -963,44 +918,32 @@ impl<'a> Parser<'a> {
             by_ref = true;
         }
         let name_ahead = self.at(TokenKind::Identifier) || self.peek_kind().is_keyword();
-        let shorthand_ahead = (self.peek_at(1) == TokenKind::LeftBracket
-            && self.scan_brackets_then_colon(self.position + 1))
-            || (self.peek_at(1) == TokenKind::LeftParen
-                && self.scan_parens_then_colon(self.position + 1));
         let mut name = None;
-        if name_ahead && (self.peek_at(1) == TokenKind::Colon || shorthand_ahead) {
+        if name_ahead && self.peek_at(1) == TokenKind::Colon {
             name = self.parse_name().map(|(parsed, _)| parsed);
         }
 
-        let ty = if name.is_some()
+        if name.is_some() {
+            self.expect(TokenKind::Colon, "':' after parameter name");
+        }
+        // `name: &` / `name: &,` is a targetless pointer type, not a
+        // by-reference marker (Draft 1.173 §3.7.2/§8.2).
+        let targetless_pointer = self.at(TokenKind::Ampersand)
             && matches!(
-                self.peek_kind(),
-                TokenKind::LeftParen | TokenKind::LeftBracket
-            ) {
-            self.parse_shorthand_type()
+                self.peek_at(1),
+                TokenKind::Comma | TokenKind::RightParen | TokenKind::Equals
+            );
+        let ty = if targetless_pointer {
+            self.parse_type()
         } else {
-            if name.is_some() {
-                self.expect(TokenKind::Colon, "':' after parameter name");
+            if !by_ref {
+                by_ref = self.eat(TokenKind::Ampersand);
             }
-            // `name: &` / `name: &,` is a targetless pointer type, not a
-            // by-reference marker (Draft 1.173 §3.7.2/§8.2).
-            let targetless_pointer = self.at(TokenKind::Ampersand)
-                && matches!(
-                    self.peek_at(1),
-                    TokenKind::Comma | TokenKind::RightParen | TokenKind::Equals
-                );
-            if targetless_pointer {
+            if self.at_type_start() {
                 self.parse_type()
             } else {
-                if !by_ref {
-                    by_ref = self.eat(TokenKind::Ampersand);
-                }
-                if self.at_type_start() {
-                    self.parse_type()
-                } else {
-                    self.error_here("expected a parameter type");
-                    None
-                }
+                self.error_here("expected a parameter type");
+                None
             }
         };
         let default = if self.eat(TokenKind::Equals) {
@@ -1117,9 +1060,7 @@ impl<'a> Parser<'a> {
             Vec::new()
         };
 
-        let ty = if self.at(TokenKind::LeftParen) || self.at(TokenKind::LeftBracket) {
-            self.parse_shorthand_type()
-        } else if self.eat(TokenKind::Colon) {
+        let ty = if self.eat(TokenKind::Colon) {
             self.parse_type()
         } else {
             None
@@ -1133,52 +1074,7 @@ impl<'a> Parser<'a> {
         if !(self.at(TokenKind::Identifier) || self.peek_kind().is_keyword()) {
             return false;
         }
-        match self.peek_at(1) {
-            TokenKind::Colon => true,
-            TokenKind::LeftParen => self.scan_parens_then_colon(self.position + 1),
-            TokenKind::LeftBracket => self.scan_brackets_then_colon(self.position + 1),
-            _ => false,
-        }
-    }
-
-    fn scan_parens_then_colon(&self, open_index: usize) -> bool {
-        let close = self.scan_balanced(open_index, TokenKind::LeftParen, TokenKind::RightParen);
-        match close {
-            Some(index) => self.peek_index_kind(index) == TokenKind::Colon,
-            None => false,
-        }
-    }
-
-    fn scan_brackets_then_colon(&self, open_index: usize) -> bool {
-        let close = self.scan_balanced(open_index, TokenKind::LeftBracket, TokenKind::RightBracket);
-        match close {
-            Some(index) => self.peek_index_kind(index) == TokenKind::Colon,
-            None => false,
-        }
-    }
-
-    fn peek_index_kind(&self, index: usize) -> TokenKind {
-        self.tokens[index.min(self.tokens.len() - 1)].kind
-    }
-
-    fn scan_balanced(&self, open_index: usize, open: TokenKind, close: TokenKind) -> Option<usize> {
-        let mut depth = 0usize;
-        let mut index = open_index;
-        while index < self.tokens.len() {
-            let kind = self.tokens[index].kind;
-            if kind == open {
-                depth += 1;
-            } else if kind == close {
-                depth -= 1;
-                if depth == 0 {
-                    return Some(index + 1);
-                }
-            } else if kind == TokenKind::Eof {
-                return None;
-            }
-            index += 1;
-        }
-        None
+        self.peek_at(1) == TokenKind::Colon
     }
 }
 
@@ -2787,58 +2683,6 @@ impl<'a> Parser<'a> {
                 None => clobbers = Some(names),
             }
         }
-        if self.at(TokenKind::Identifier) && self.token_text(self.peek()) == "with" {
-            self.bump();
-            if !(self.at(TokenKind::Identifier) && self.token_text(self.peek()) == "clobber") {
-                self.error_here("expected 'clobber' after 'with'");
-                return None;
-            }
-            self.bump();
-            self.expect(TokenKind::LeftParen, "'(' after 'clobber'")?;
-            let mut names = Vec::new();
-            if !self.at(TokenKind::RightParen) {
-                loop {
-                    let token = self.peek();
-                    let name = match token.kind {
-                        TokenKind::StringLiteral | TokenKind::VerbatimStringLiteral => {
-                            let raw = token.text(self.source);
-                            match crate::literal::decode_string(raw) {
-                                Ok(decoded) => String::from_utf8_lossy(&decoded.bytes).into_owned(),
-                                Err(message) => {
-                                    self.error_at(token.span, message);
-                                    String::new()
-                                }
-                            }
-                        }
-                        _ => {
-                            self.error_here("a clobber name must be a string literal");
-                            String::new()
-                        }
-                    };
-                    if !name.is_empty() && names.contains(&name) {
-                        self.error_at(token.span, format!("duplicate clobber '{name}'"));
-                    }
-                    names.push(name);
-                    self.bump();
-                    if !self.eat(TokenKind::Comma) {
-                        break;
-                    }
-                }
-            }
-            self.expect(TokenKind::RightParen, "')' after clobber list");
-            match &mut clobbers {
-                Some(existing) => {
-                    for name in names {
-                        if existing.contains(&name) {
-                            self.error_here(format!("duplicate clobber '{name}'"));
-                        } else {
-                            existing.push(name);
-                        }
-                    }
-                }
-                None => clobbers = Some(names),
-            }
-        }
         let Some(brace) = self.expect(TokenKind::LeftBrace, "'{' after 'assembly'") else {
             self.synchronize();
             return None;
@@ -3019,11 +2863,8 @@ impl<'a> Parser<'a> {
         let right = if self.at(TokenKind::LeftBracket) {
             self.bump();
             TokenKind::RightBracket
-        } else if self.at(TokenKind::LeftBrace) {
-            self.bump();
-            TokenKind::RightBrace
         } else {
-            self.error_here("expected '[' or '{' to start a compile-time branch");
+            self.error_here("expected '[' to start a compile-time branch");
             return None;
         };
         self.push_shadow_scope();

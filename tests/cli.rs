@@ -1941,8 +1941,8 @@ class Holder
     {
         public accessor Item: integer(4)
         {
-            get(this: &Holder) { return this.Value; }
-            set(this: &Holder, value) { this.Value = value; }
+            get(&this: Holder) { return this.Value; }
+            set(&this: Holder, value) { this.Value = value; }
         }
     }
 }
@@ -2109,7 +2109,7 @@ fixed Main: () integer(4)
     assert!(!wrong_prefix.is_empty(), "{wrong_prefix}");
     let accepted = check_source_ok(
         "\
-linkable(\"printf\") PrintFormat(wildcard);
+linkable(\"printf\") PrintFormat: (wildcard);
 
 fixed Main: () integer(4)
 {
@@ -2175,8 +2175,8 @@ fn printf_scanf_with_c_declaration_calling_convention_run() {
     std::fs::write(
         &path,
         "\
-linkable(\"printf\") PrintFormat(wildcard; CDeclaration);
-linkable(\"scanf\") ScanFormat(wildcard; CDeclaration);
+linkable(\"printf\") PrintFormat: (wildcard; CDeclaration);
+linkable(\"scanf\") ScanFormat: (wildcard; CDeclaration);
 
 structure Vector3
 {
@@ -2273,7 +2273,7 @@ fn compile_time_external_linkable_calls_execute_on_the_host() {
     // while the program is being compiled.
     let stderr = check_source_ok(
         "\
-linkable(\"printf\") PrintFormat(wildcard; CDeclaration);
+linkable(\"printf\") PrintFormat: (wildcard; CDeclaration);
 
 #{
     PrintFormat(\"compile-time text\\n\\0\");
@@ -2300,7 +2300,7 @@ fn cross_target_compile_time_external_calls_are_diagnosed() {
     let path = directory.join("main.ns");
     std::fs::write(
         &path,
-        "linkable(\"printf\") PrintFormat(wildcard; CDeclaration);\n\n#{\n    PrintFormat(\"x\\0\");\n}\n\nfixed Main: () integer(4)\n{\n    return 0;\n}",
+        "linkable(\"printf\") PrintFormat: (wildcard; CDeclaration);\n\n#{\n    PrintFormat(\"x\\0\");\n}\n\nfixed Main: () integer(4)\n{\n    return 0;\n}",
     )
     .expect("write");
     let output = ai_nsc()
@@ -4486,4 +4486,85 @@ fixed Main: () integer(4) { return 0; }",
         stderr.contains("modules must not appear in a type declaration body"),
         "{stderr}"
     );
+}
+
+#[test]
+fn legacy_function_declaration_is_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+fixed Main(): integer(4)
+{
+    return 0;
+}",
+    );
+    assert!(stderr.contains("error:"), "{stderr}");
+}
+
+#[test]
+fn legacy_type_keywords_are_rejected_in_1173() {
+    for source in [
+        "fixed Take: (value: pointer integer(4)) { }\nfixed Main: () integer(4) { return 0; }",
+        "fixed Take: (value: function(integer(4)) integer(4)) { }\nfixed Main: () integer(4) { return 0; }",
+        "fixed Take: (value: array(3) integer(4)) { }\nfixed Main: () integer(4) { return 0; }",
+    ] {
+        let stderr = check_source(source);
+        assert!(stderr.contains("error:"), "{stderr}");
+    }
+}
+
+#[test]
+fn legacy_local_array_shorthand_is_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+fixed Main: () integer(4)
+{
+    local values[3]: integer(4);
+    return 0;
+}",
+    );
+    assert!(stderr.contains("error:"), "{stderr}");
+}
+
+#[test]
+fn legacy_compile_time_branch_braces_are_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+#if true
+{
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("expected '['"), "{stderr}");
+}
+
+#[test]
+fn legacy_assembly_clobber_is_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+fixed Main: () integer(4)
+{
+    assembly with clobber(\"memory\") { }
+    return 0;
+}",
+    );
+    assert!(stderr.contains("error:"), "{stderr}");
+}
+
+#[test]
+fn legacy_operator_keyword_is_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+structure Meter
+{
+    public Value: integer(4);
+    extension
+    {
+        operator +(left: Meter, right: Meter): Meter { return left; }
+    }
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("error:"), "{stderr}");
 }

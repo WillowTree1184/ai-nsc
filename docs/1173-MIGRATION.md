@@ -162,3 +162,14 @@ syntax examples compile end to end (though not all are executed by tests).
   `[N]T`, `&T`, `(params)ret`.
 - Remaining legacy spelling only in an intentional invalid-accessor negative
   test; parser compatibility syntax still accepted until the final cleanup.
+
+## Legacy syntax removed (round 26)
+
+- Parser/lexer no longer accepts `pointer`, `array(...)`, `function(...)`,
+  the `operator` keyword, `fixed Name(...)` shorthand, local/field array
+  shorthand, `#if { }` brace branches, `assembly with clobber`, or
+  `this: &T` in accessor members.
+- Tests are fully migrated to 1.1731 syntax; negative tests assert the old
+  forms are rejected.
+- Spellings/mangling: `[N]T`, `&T`, `(params)ret`.
+- 483 tests green; 1.1731 parse/sema/codegen audits still pass.

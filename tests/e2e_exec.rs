@@ -501,7 +501,7 @@ fn union_member_construction_and_punning() {
 union Pixel
 {
     Packed: cardinal(4);
-    Channels[4]: integer(1);
+    Channels: [4] integer(1);
 }
 
 fixed Main: () integer(4)
@@ -790,7 +790,7 @@ fn indexer_operator_reads_and_writes() {
     let source = "\
 structure Grid
 {
-    private Data[4]: integer(4);
+    private Data: [4] integer(4);
 
     extension
     {
@@ -2120,7 +2120,7 @@ fixed Main: () integer(4)
 #[test]
 fn array_parameter_sugar_expands_to_pointer_and_length() {
     let source = "\
-fixed FirstByte: (message[length: cardinal(4)]: cardinal(1)) integer(4)
+fixed FirstByte: (message: [length: cardinal(4)] cardinal(1)) integer(4)
 {
     if (length < 1) { return 0; }
     return (message[0] as integer(4));
@@ -3184,7 +3184,7 @@ class Cat: Animal
 
 structure Meter
 {
-    public scoped(operator, Meter) Value: integer(4);
+    public scoped(operate, Meter) Value: integer(4);
 
     extension
     {
@@ -4478,7 +4478,7 @@ fn wildcard_linkable_function_accepts_a_string_argument() {
     // The C side is the programmer's responsibility; a string literal needs a
     // manual `\\0` (§2.7.5), so the call itself must only require compilation.
     let source = "\
-linkable(\"printf\") PrintFormat(wildcard);
+linkable(\"printf\") PrintFormat: (wildcard);
 
 fixed Main: () integer(4)
 {
@@ -4921,7 +4921,7 @@ fn accessor_backing_and_indexer_expression_shorthands_work() {
 class Counter
 {
     public Count: integer(4);
-    public Items[3]: integer(4);
+    public Items: [3] integer(4);
 
     extension
     {

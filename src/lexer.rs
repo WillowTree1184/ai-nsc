@@ -315,13 +315,13 @@ impl TokenKind {
     #[must_use]
     pub fn keyword(text: &str) -> Option<TokenKind> {
         use TokenKind::{
-            Abstract, Accessor, Aligned, Array, As, Ascii, Assembly, Base, Basic, Boolean, Break,
+            Abstract, Accessor, Aligned, As, Ascii, Assembly, Base, Basic, Boolean, Break,
             Cardinal, Case, Catch, Class, Continue, Decimal, Dispose, Do, Else, Enumeration,
-            Extension, False, Finally, Fixed, Float, For, Function, Heap, If, Implicitable, In,
-            Integer, Interface, Is, Linkable, Local, Manual, Match, Module, Operator, Override,
-            Owner, Pointer, Private, Protected, Public, Readonly, Return, Scoped, Sealed, Static,
-            Structure, This, Throw, Trap, True, Ucs2, Ucs4, Uninitialized, Union, Use, Utf16,
-            Utf32, Utf8, Variant, Virtual, When, While, Wildcard,
+            Extension, False, Finally, Fixed, Float, For, Heap, If, Implicitable, In, Integer,
+            Interface, Is, Linkable, Local, Manual, Match, Module, Operator, Override, Owner,
+            Private, Protected, Public, Readonly, Return, Scoped, Sealed, Static, Structure, This,
+            Throw, Trap, True, Ucs2, Ucs4, Uninitialized, Union, Use, Utf16, Utf32, Utf8, Variant,
+            Virtual, When, While, Wildcard,
         };
         Some(match text {
             "class" => Class,
@@ -335,11 +335,8 @@ impl TokenKind {
             "fixed" => Fixed,
             "accessor" => Accessor,
             "heap" => Heap,
-            "operator" | "operate" => Operator,
+            "operate" => Operator,
             "linkable" => Linkable,
-            "array" => Array,
-            "function" => Function,
-            "pointer" => Pointer,
             "integer" => Integer,
             "cardinal" => Cardinal,
             "float" => Float,
@@ -1286,7 +1283,7 @@ mod tests {
     fn keywords_and_identifiers() {
         use TokenKind::*;
         assert_eq!(
-            kinds("class structure interface enumeration variant union module local fixed accessor heap operator linkable"),
+            kinds("class structure interface enumeration variant union module local fixed accessor heap operate linkable"),
             vec![
                 Class, Structure, Interface, Enumeration, Variant, Union, Module, Local, Fixed,
                 Accessor, Heap, Operator, Linkable, Eof
@@ -1294,7 +1291,7 @@ mod tests {
         );
         assert_eq!(
             kinds("array function pointer integer cardinal float boolean"),
-            vec![Array, Function, Pointer, Integer, Cardinal, Float, Boolean, Eof]
+            vec![Identifier, Identifier, Identifier, Integer, Cardinal, Float, Boolean, Eof]
         );
         assert_eq!(
             kinds("public private protected scoped readonly implicitable manual abstract virtual override sealed aligned static"),

@@ -918,7 +918,7 @@ mod tests {
     fn clone_preserves_shape() {
         let mut ast = parse(
             "structure Point { public X: integer(4); public Y: integer(4); }\n\
-             fixed Sum(value: integer(4)): integer(4) {\n\
+             fixed Sum: (value: integer(4)) integer(4) {\n\
                  local doubled: integer(4) = value * 2;\n\
                  if (doubled > 4) { return doubled; }\n\
                  return value;\n\
@@ -947,8 +947,8 @@ mod tests {
     #[test]
     fn clone_is_independent() {
         let mut ast = parse(
-            "fixed First(value: integer(4)): integer(4) { return value; }\n\
-             fixed Second(value: integer(4)): integer(4) { return value + 1; }",
+            "fixed First: (value: integer(4)) integer(4) { return value; }\n\
+             fixed Second: (value: integer(4)) integer(4) { return value + 1; }",
         );
         assert_eq!(ast.roots.len(), 2);
         let first = ast.roots[0];

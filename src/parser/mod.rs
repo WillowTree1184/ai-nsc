@@ -311,10 +311,15 @@ impl<'a> Parser<'a> {
         self.ast.file = self.file;
         while !self.at_end() {
             let before = self.position;
+            let mut compile_time_if = false;
             if let Some(statement) = self.parse_statement() {
+                compile_time_if =
+                    matches!(self.ast.node(statement).kind, NodeKind::CompileTimeIf(_));
                 self.ast.roots.push(statement);
             }
-            self.expect_statement_terminator();
+            if !compile_time_if {
+                self.expect_statement_terminator();
+            }
             if self.position == before {
                 // No progress; consume a token to guarantee termination.
                 self.bump();
@@ -754,32 +759,44 @@ impl<'a> Parser<'a> {
         if self.at(TokenKind::Integer)
             || self.at(TokenKind::Cardinal)
             || self.at(TokenKind::Float)
+            || self.at(TokenKind::Decimal)
             || (self.at(TokenKind::At)
                 && matches!(
                     self.peek_at(1),
-                    TokenKind::Integer | TokenKind::Cardinal | TokenKind::Float
+                    TokenKind::Integer
+                        | TokenKind::Cardinal
+                        | TokenKind::Float
+                        | TokenKind::Decimal
                 ))
         {
             let kind = if self.eat_forced(TokenKind::Integer) {
                 BasicKind::Integer
             } else if self.eat_forced(TokenKind::Cardinal) {
                 BasicKind::Cardinal
-            } else {
-                self.eat_forced(TokenKind::Float);
+            } else if self.eat_forced(TokenKind::Float) {
                 BasicKind::Float
+            } else {
+                self.eat_forced(TokenKind::Decimal);
+                BasicKind::Decimal
             };
-            self.expect(TokenKind::LeftParen, "'(' after basic type");
-            let size_token = self.peek();
-            let size = self.parse_integer_literal_value();
-            let size_span = size_token.span;
-            self.expect(TokenKind::RightParen, "')' after basic type size");
+            // Draft 1.173: width parentheses are optional; defaults are applied
+            // during semantic analysis.
+            let (size, size_span) = if self.eat(TokenKind::LeftParen) {
+                let size_token = self.peek();
+                let size = self.parse_integer_literal_value();
+                let size_span = size_token.span;
+                self.expect(TokenKind::RightParen, "')' after basic type size");
+                (size, Some(size_span))
+            } else {
+                (None, None)
+            };
             let span = self.span_between(start_token, self.position);
             return Some(self.ast.push(
                 span,
                 NodeKind::BasicType(BasicType {
                     kind,
                     size,
-                    size_span: Some(size_span),
+                    size_span,
                 }),
             ));
         }
@@ -879,6 +896,7 @@ impl<'a> Parser<'a> {
                 | TokenKind::Integer
                 | TokenKind::Cardinal
                 | TokenKind::Float
+                | TokenKind::Decimal
                 | TokenKind::Boolean
                 | TokenKind::Ampersand
                 | TokenKind::LeftParen
@@ -961,14 +979,25 @@ impl<'a> Parser<'a> {
             if name.is_some() {
                 self.expect(TokenKind::Colon, "':' after parameter name");
             }
-            if !by_ref {
-                by_ref = self.eat(TokenKind::Ampersand);
-            }
-            if self.at_type_start() {
+            // `name: &` / `name: &,` is a targetless pointer type, not a
+            // by-reference marker (Draft 1.173 §3.7.2/§8.2).
+            let targetless_pointer = self.at(TokenKind::Ampersand)
+                && matches!(
+                    self.peek_at(1),
+                    TokenKind::Comma | TokenKind::RightParen | TokenKind::Equals
+                );
+            if targetless_pointer {
                 self.parse_type()
             } else {
-                self.error_here("expected a parameter type");
-                None
+                if !by_ref {
+                    by_ref = self.eat(TokenKind::Ampersand);
+                }
+                if self.at_type_start() {
+                    self.parse_type()
+                } else {
+                    self.error_here("expected a parameter type");
+                    None
+                }
             }
         };
         let default = if self.eat(TokenKind::Equals) {
@@ -1997,6 +2026,15 @@ impl<'a> Parser<'a> {
             TokenKind::Greater => ">",
             TokenKind::Less => "<",
             TokenKind::QuestionQuestion => "??",
+            TokenKind::Ampersand => "&",
+            TokenKind::Pipe => "|",
+            TokenKind::Caret => "^",
+            TokenKind::ShiftLeft => "<<",
+            TokenKind::ShiftRight => ">>",
+            TokenKind::CircularShiftLeft => "<<<",
+            TokenKind::CircularShiftRight => ">>>",
+            TokenKind::AmpersandAmpersand => "&&",
+            TokenKind::PipePipe => "||",
             _ => return None,
         };
         Some(text.to_string())

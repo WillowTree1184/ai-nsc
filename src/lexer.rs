@@ -79,6 +79,8 @@ pub enum TokenKind {
     Cardinal,
     /// `float`
     Float,
+    /// `decimal`
+    Decimal,
     /// `boolean`
     Boolean,
 
@@ -314,10 +316,10 @@ impl TokenKind {
     pub fn keyword(text: &str) -> Option<TokenKind> {
         use TokenKind::{
             Abstract, Accessor, Aligned, Array, As, Ascii, Assembly, Base, Basic, Boolean, Break,
-            Cardinal, Case, Catch, Class, Continue, Dispose, Do, Else, Enumeration, Extension,
-            False, Finally, Fixed, Float, For, Function, Heap, If, Implicitable, In, Integer,
-            Interface, Is, Linkable, Local, Manual, Match, Module, Operator, Override, Owner,
-            Pointer, Private, Protected, Public, Readonly, Return, Scoped, Sealed, Static,
+            Cardinal, Case, Catch, Class, Continue, Decimal, Dispose, Do, Else, Enumeration,
+            Extension, False, Finally, Fixed, Float, For, Function, Heap, If, Implicitable, In,
+            Integer, Interface, Is, Linkable, Local, Manual, Match, Module, Operator, Override,
+            Owner, Pointer, Private, Protected, Public, Readonly, Return, Scoped, Sealed, Static,
             Structure, This, Throw, Trap, True, Ucs2, Ucs4, Uninitialized, Union, Use, Utf16,
             Utf32, Utf8, Variant, Virtual, When, While, Wildcard,
         };
@@ -341,6 +343,7 @@ impl TokenKind {
             "integer" => Integer,
             "cardinal" => Cardinal,
             "float" => Float,
+            "decimal" => Decimal,
             "boolean" => Boolean,
             "public" => Public,
             "private" => Private,
@@ -421,6 +424,7 @@ impl TokenKind {
                 | Integer
                 | Cardinal
                 | Float
+                | Decimal
                 | Boolean
                 | Public
                 | Private
@@ -571,6 +575,7 @@ impl TokenKind {
             Integer => "integer",
             Cardinal => "cardinal",
             Float => "float",
+            Decimal => "decimal",
             Boolean => "boolean",
             Public => "public",
             Private => "private",

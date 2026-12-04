@@ -291,7 +291,7 @@ impl<'a> Sema<'a> {
         match basic.kind {
             BasicKind::Boolean => Some(TypeId::BOOLEAN),
             BasicKind::Integer | BasicKind::Cardinal => {
-                let bytes = basic.size.unwrap_or(0);
+                let bytes = basic.size.unwrap_or(4);
                 if !matches!(bytes, 1 | 2 | 4 | 8 | 16) {
                     self.error(
                         span,
@@ -313,7 +313,7 @@ impl<'a> Sema<'a> {
                 )
             }
             BasicKind::Float => {
-                let bytes = basic.size.unwrap_or(0);
+                let bytes = basic.size.unwrap_or(4);
                 if !matches!(bytes, 4 | 8) {
                     self.error(
                         span,
@@ -322,6 +322,10 @@ impl<'a> Sema<'a> {
                     return None;
                 }
                 Some(self.result.types.float(bytes as u8))
+            }
+            BasicKind::Decimal => {
+                self.unsupported(span, "decimal(4/8/16) BID types are not implemented yet");
+                None
             }
         }
     }

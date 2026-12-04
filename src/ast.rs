@@ -1309,6 +1309,8 @@ pub enum BasicKind {
     Cardinal,
     /// `float(N)`
     Float,
+    /// `decimal(N)` (Draft 1.173)
+    Decimal,
     /// `boolean`
     Boolean,
 }

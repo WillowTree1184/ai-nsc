@@ -59,13 +59,16 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 
 - [ ] `NOLAAMode`, `NOLAA`, `Clobber`, `AttributeTarget` built-ins
 - [ ] `IAllocator` new signatures, `DefaultAllocator`, `Terminate`
-- [ ] decimal BID ABI
+- [x] decimal types parse (decimal semantics/BID pending)
+- [ ] decimal BID semantics ABI
 - [x] address-taken literals get unique mutable whole-program storage
 - [ ] static fields and interface value constants removed
 
 ### Phase 4: conformance
 
-- [ ] switch spec tests to `local-spec/Draft 1.173.md` (103 examples)
+- [x] Draft 1.1731 parse audit: 103 examples, 99 programs parse; 4 known draft defects/fragments whitelisted
+- [ ] switch the main spec tests to `local-spec/Draft 1.1731.md`
+- [ ] semantic/codegen conformance for all 103 examples
 - [ ] migrate existing test sources to the new syntax
 - [ ] positive/negative/adversarial tests for every clause
 - [ ] remove all legacy grammar; full gates and zero deviations
@@ -85,3 +88,18 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - §12.2 renamed 内存分配 → 内存管理.
 - Example syntax fixes (`local callback: ()`, `local DoNothing: ()`).
 - No semantic change to the memory model; this branch now targets Draft 1.1731.
+
+## 1.1731 parse baseline (round 14)
+
+`tests/spec_1173.rs` reads `local-spec/Draft 1.1731.md` and parses every
+`novasharp` example. 103 blocks found; 99 parse. Four blocks are draft defects
+or fragments:
+
+- 1253: stray `}` / bodyless fixed in a class example;
+- 5345: duplicate function return type in an example;
+- 8787: stray `}` after a bodyless fixed;
+- 9957: parameter-list fragment, not a program.
+
+The parser now handles decimal type spelling, optional basic-type widths,
+address-taken literal parameters (`&this`), targetless pointer parameters and a
+wider operator symbol set.

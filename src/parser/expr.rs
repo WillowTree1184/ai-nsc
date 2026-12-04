@@ -536,11 +536,20 @@ impl<'a> Parser<'a> {
                 }
                 continue;
             }
-            let (name, _) = self.parse_name()?;
             let mut by_ref = false;
+            if self.at(TokenKind::Ampersand)
+                && (self.peek_at(1) == TokenKind::Identifier || self.peek_at(1).is_keyword())
+                && self.peek_at(2) == TokenKind::Colon
+            {
+                self.bump();
+                by_ref = true;
+            }
+            let (name, _) = self.parse_name()?;
             let mut ty = None;
             if self.eat(TokenKind::Colon) {
-                by_ref = self.eat(TokenKind::Ampersand);
+                if !by_ref {
+                    by_ref = self.eat(TokenKind::Ampersand);
+                }
                 ty = self.parse_type();
             }
             parameters.push(LiteralParameter {

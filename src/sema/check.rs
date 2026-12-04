@@ -1268,8 +1268,19 @@ impl<'a> Sema<'a> {
                 }
                 Some(mode_name)
             });
+            let nolaa_target = parameter.attributes.iter().find_map(|attribute| {
+                if attribute.name != "NOLAA" {
+                    return None;
+                }
+                let argument = attribute.arguments.get(1)?;
+                let NodeKind::Name(name) = self.node_kind(*argument) else {
+                    return None;
+                };
+                Some(name.name.clone())
+            });
             parameters.push(ParameterInfo {
                 nolaa_mode,
+                nolaa_target,
                 name,
                 ty: parameter_type,
                 by_ref: parameter.by_ref,
@@ -1282,6 +1293,7 @@ impl<'a> Sema<'a> {
             0,
             ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: "this".to_string(),
                 ty: owner,
                 by_ref: this_parameter.by_ref,
@@ -1570,6 +1582,7 @@ impl<'a> Sema<'a> {
                     false,
                     vec![ParameterInfo {
                         nolaa_mode: None,
+                        nolaa_target: None,
                         name: "value".to_string(),
                         ty,
                         by_ref: false,
@@ -2191,6 +2204,7 @@ impl<'a> Sema<'a> {
                         let mut value_parameters = indices.clone();
                         value_parameters.push(ParameterInfo {
                             nolaa_mode: None,
+                            nolaa_target: None,
                             name: "value".to_string(),
                             ty: return_ty,
                             by_ref: false,
@@ -2295,6 +2309,7 @@ impl<'a> Sema<'a> {
                             .enumerate()
                             .map(|(index, parameter)| ParameterInfo {
                                 nolaa_mode: None,
+                                nolaa_target: None,
                                 name: format!("argument{index}"),
                                 ty: *parameter,
                                 by_ref: false,
@@ -2485,6 +2500,7 @@ impl<'a> Sema<'a> {
             }
             resolved.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name,
                 ty,
                 by_ref: parameter.by_ref,
@@ -2510,6 +2526,7 @@ impl<'a> Sema<'a> {
         if with_this {
             all_parameters.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: "this".to_string(),
                 ty: owner,
                 by_ref: true,
@@ -2829,6 +2846,7 @@ impl<'a> Sema<'a> {
             .unwrap_or_else(|| "backing".to_string());
         let backing_parameter = ParameterInfo {
             nolaa_mode: None,
+            nolaa_target: None,
             name: backing_name,
             ty,
             by_ref: true,
@@ -2857,6 +2875,7 @@ impl<'a> Sema<'a> {
             }
             parameters.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: setter_value_name.clone(),
                 ty,
                 by_ref: false,
@@ -3167,6 +3186,7 @@ impl<'a> Sema<'a> {
         let method_name = format!("{name}@{suffix}");
         let mut parameters = vec![ParameterInfo {
             nolaa_mode: None,
+            nolaa_target: None,
             name: "this".to_string(),
             ty: owner,
             by_ref: true,
@@ -3176,6 +3196,7 @@ impl<'a> Sema<'a> {
         if !is_getter {
             parameters.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: "value".to_string(),
                 ty,
                 by_ref: false,
@@ -3985,6 +4006,7 @@ impl<'a> Sema<'a> {
             .unwrap_or_else(|| "message".to_string());
         let mut expanded = vec![ParameterInfo {
             nolaa_mode: None,
+            nolaa_target: None,
             name,
             ty: pointer,
             by_ref: false,
@@ -3995,6 +4017,7 @@ impl<'a> Sema<'a> {
             let binding_type = self.resolve_type(binding_type_node)?;
             expanded.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: binding_name,
                 ty: binding_type,
                 by_ref: false,
@@ -4071,8 +4094,19 @@ impl<'a> Sema<'a> {
                 }
                 Some(mode_name)
             });
+            let nolaa_target = parameter.attributes.iter().find_map(|attribute| {
+                if attribute.name != "NOLAA" {
+                    return None;
+                }
+                let argument = attribute.arguments.get(1)?;
+                let NodeKind::Name(name) = self.node_kind(*argument) else {
+                    return None;
+                };
+                Some(name.name.clone())
+            });
             parameters.push(ParameterInfo {
                 nolaa_mode,
+                nolaa_target,
                 name,
                 ty: parameter_type,
                 by_ref: parameter.by_ref,
@@ -8117,7 +8151,7 @@ impl<'a> Sema<'a> {
         &mut self,
         callee: NodeId,
         arguments: usize,
-    ) -> Option<Vec<Option<String>>> {
+    ) -> Option<Vec<(Option<String>, Option<usize>)>> {
         let Symbol::Functions(overloads) = self.try_callee_symbol(callee)? else {
             return None;
         };
@@ -8126,13 +8160,54 @@ impl<'a> Sema<'a> {
             (function.exposed_symbol.is_some() && function.parameters.len() == arguments)
                 .then_some(*index)
         })?;
+        let parameters = self.result.functions[function as usize].parameters.clone();
         Some(
-            self.result.functions[function as usize]
-                .parameters
+            parameters
                 .iter()
-                .map(|parameter| parameter.nolaa_mode.clone())
+                .map(|parameter| {
+                    let target = parameter.nolaa_target.as_ref().and_then(|target| {
+                        parameters
+                            .iter()
+                            .position(|candidate| candidate.name == *target)
+                    });
+                    (parameter.nolaa_mode.clone(), target)
+                })
                 .collect(),
         )
+    }
+
+    /// Adds a NOLAA existence-demand group between two linkable arguments
+    /// (`Bind` target rule, Draft 1.173 §5.8/§12.1).
+    fn bind_linkable_arguments(&mut self, required_node: NodeId, required_by_node: NodeId) {
+        let local = |me: &mut Self, node: NodeId| -> Option<LocalId> {
+            let name = match me.node_kind(node) {
+                NodeKind::Name(name) => name.name.clone(),
+                NodeKind::Unary(unary) if unary.op == UnaryOp::Reference => {
+                    let NodeKind::Name(name) = me.node_kind(unary.operand) else {
+                        return None;
+                    };
+                    name.name.clone()
+                }
+                _ => return None,
+            };
+            let Some(Symbol::Local(local)) = me.lookup(&name).cloned() else {
+                return None;
+            };
+            me.heap_unit_locals.contains_key(&local).then_some(local)
+        };
+        let Some(required) = local(self, required_node) else {
+            return;
+        };
+        let Some(required_by) = local(self, required_by_node) else {
+            return;
+        };
+        if required == required_by {
+            return;
+        }
+        let mut group = vec![required, required_by];
+        group.sort_unstable();
+        group.dedup();
+        self.heap_groups.push(group);
     }
 
     /// Marks a heap unit passed to a `linkable` call as abandoned by NOLAA
@@ -11800,6 +11875,7 @@ impl<'a> Sema<'a> {
                         let element = self.resolve_type(array.element)?;
                         parameters.push(ParameterInfo {
                             nolaa_mode: None,
+                            nolaa_target: None,
                             name: parameter.name.clone(),
                             ty: self.result.types.pointer(Some(element)),
                             by_ref: false,
@@ -11813,6 +11889,7 @@ impl<'a> Sema<'a> {
                             let binding_type = self.resolve_type(*ty)?;
                             parameters.push(ParameterInfo {
                                 nolaa_mode: None,
+                                nolaa_target: None,
                                 name: name.clone(),
                                 ty: binding_type,
                                 by_ref: false,
@@ -11842,6 +11919,7 @@ impl<'a> Sema<'a> {
             };
             parameters.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: parameter.name.clone(),
                 ty,
                 by_ref: parameter.by_ref,
@@ -12980,14 +13058,25 @@ impl<'a> Sema<'a> {
             if linkable_call {
                 let modes = self.linkable_parameter_modes(call.callee, call.arguments.len());
                 for (position, argument) in call.arguments.iter().enumerate() {
-                    let mode = modes
+                    let (mode, target) = modes
                         .as_ref()
                         .and_then(|modes| modes.get(position))
-                        .and_then(|mode| mode.as_deref());
-                    match mode {
+                        .cloned()
+                        .unwrap_or((None, None));
+                    match mode.as_deref() {
                         // NoDemand/Borrow do not cause NOLAA to abandon
                         // automatic analysis (Draft 1.173 §12.1).
-                        Some("NoDemand") | Some("Borrow") | Some("Bind") => {}
+                        Some("NoDemand") | Some("Borrow") => {}
+                        Some("Bind") => {
+                            if let Some(target) = target {
+                                if let Some(target_argument) = call.arguments.get(target) {
+                                    self.bind_linkable_arguments(
+                                        argument.value,
+                                        target_argument.value,
+                                    );
+                                }
+                            }
+                        }
                         // Retain and unannotated parameters keep the
                         // conservative abandon/escape behavior.
                         Some("Retain") | Some(_) | None => {

@@ -4451,3 +4451,37 @@ fixed Main: () integer(4)
     );
     assert!(stderr.contains("not allowed on a statement"), "{stderr}");
 }
+
+#[test]
+fn linkable_parameter_bind_target_is_accepted() {
+    check_source_ok(
+        "\
+class Token
+{
+}
+
+linkable External: ([NOLAA(NOLAAMode.Bind, target)] value: Token, target: Token);
+
+fixed Main: () integer(4)
+{
+    heap first: Token = Token();
+    heap second: Token = Token();
+    External(first, second);
+    return 0;
+}",
+    );
+}
+
+#[test]
+fn linkable_parameter_bind_target_must_exist() {
+    let stderr = check_source(
+        "\
+linkable External: ([NOLAA(NOLAAMode.Bind, missing)] value: pointer);
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(
+        stderr.contains("Bind target must name another parameter"),
+        "{stderr}"
+    );
+}

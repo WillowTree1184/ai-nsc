@@ -345,6 +345,8 @@ pub struct ParameterInfo {
     pub compile_time: bool,
     /// NOLAA mode attribute on a linkable parameter (Draft 1.173 §5.8).
     pub nolaa_mode: Option<String>,
+    /// NOLAA Bind target parameter (Draft 1.173 §5.8).
+    pub nolaa_target: Option<String>,
 }
 
 /// A function definition (`fixed Name : function(...) T { ... }`, §8.1).
@@ -2238,6 +2240,7 @@ impl<'a> Sema<'a> {
         let scope: Vec<String> = qualified.split('.').map(str::to_string).collect();
         let mut all_parameters = vec![ParameterInfo {
             nolaa_mode: None,
+            nolaa_target: None,
             name: "this".to_string(),
             ty: owner,
             by_ref: true,
@@ -2247,6 +2250,7 @@ impl<'a> Sema<'a> {
         for (name, ty) in parameters {
             all_parameters.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: (*name).to_string(),
                 ty: *ty,
                 by_ref: false,
@@ -2438,6 +2442,7 @@ impl<'a> Sema<'a> {
         let scope: Vec<String> = qualified.split('.').map(str::to_string).collect();
         let mut all_parameters = vec![ParameterInfo {
             nolaa_mode: None,
+            nolaa_target: None,
             name: "this".to_string(),
             ty: owner,
             by_ref: true,
@@ -2447,6 +2452,7 @@ impl<'a> Sema<'a> {
         for (name, ty) in parameters {
             all_parameters.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: (*name).to_string(),
                 ty: *ty,
                 by_ref: false,
@@ -2518,6 +2524,7 @@ impl<'a> Sema<'a> {
         let scope: Vec<String> = qualified.split('.').map(str::to_string).collect();
         let mut all_parameters = vec![ParameterInfo {
             nolaa_mode: None,
+            nolaa_target: None,
             name: "this".to_string(),
             ty: interface,
             by_ref: true,
@@ -2527,6 +2534,7 @@ impl<'a> Sema<'a> {
         for (name, ty) in parameters {
             all_parameters.push(ParameterInfo {
                 nolaa_mode: None,
+                nolaa_target: None,
                 name: (*name).to_string(),
                 ty: *ty,
                 by_ref: false,
@@ -2841,6 +2849,7 @@ impl<'a> Sema<'a> {
                 (
                     vec![ParameterInfo {
                         nolaa_mode: None,
+                        nolaa_target: None,
                         name: "code".to_string(),
                         ty: integer4,
                         by_ref: false,

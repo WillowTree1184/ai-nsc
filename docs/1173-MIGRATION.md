@@ -36,8 +36,9 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 - [x] new reference-this parameter: `&this: Type`
 - [x] `operate construct` / `operate destruct` (lowered to constructors/destructors)
 - [ ] `operate` symbolic operators (replacing `operator`)
-- [ ] attributes `[Attribute(...)]`
-- [ ] `[Clobber(...)] assembly` replacing `assembly with clobber(...)`
+- [x] attributes `[Attribute(...)]` parsing (stored on Modifiers)
+- [x] `[Clobber(...)] assembly` parsing/lowering
+- [ ] remove legacy `assembly with clobber(...)`
 - [x] `#if [ ... ]` and `else if`
 - [ ] remove legacy spellings: `function`, `pointer`, `array(...)`, old fixed form,
       `operator`, `assembly with clobber`, old `NOLAA.*` API

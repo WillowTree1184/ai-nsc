@@ -447,6 +447,35 @@ impl<'a> Parser<'a> {
 
     fn parse_modifiers(&mut self) -> Modifiers {
         let mut modifiers = Modifiers::default();
+        while self.at(TokenKind::LeftBracket) && matches!(self.peek_at(1), TokenKind::Identifier) {
+            let start_token = self.position;
+            self.bump(); // '['
+            let Some((name, _)) = self.parse_name() else {
+                break;
+            };
+            let mut arguments = Vec::new();
+            if self.eat(TokenKind::LeftParen) {
+                if !self.at(TokenKind::RightParen) {
+                    loop {
+                        let Some(argument) = self.parse_expression() else {
+                            break;
+                        };
+                        arguments.push(argument);
+                        if !self.eat(TokenKind::Comma) {
+                            break;
+                        }
+                    }
+                }
+                self.expect(TokenKind::RightParen, "')' after attribute arguments");
+            }
+            self.expect(TokenKind::RightBracket, "']' after attribute");
+            let span = self.span_between(start_token, self.position);
+            modifiers.attributes.push(crate::ast::Attribute {
+                name,
+                arguments,
+                span,
+            });
+        }
         let mut seen: Vec<TokenKind> = Vec::new();
         loop {
             let kind = self.peek_kind();
@@ -1198,7 +1227,7 @@ impl<'a> Parser<'a> {
             TokenKind::Return => self.parse_return(),
             TokenKind::Throw => self.parse_throw(),
             TokenKind::Trap => self.parse_trap(),
-            TokenKind::Assembly => self.parse_assembly(),
+            TokenKind::Assembly => self.parse_assembly(&modifiers.attributes),
             TokenKind::Dispose => self.parse_dispose(),
             TokenKind::Hash => self.parse_compile_time_statement(),
             TokenKind::LeftBrace => self.parse_block(),
@@ -2564,10 +2593,30 @@ impl<'a> Parser<'a> {
     /// Parses `assembly [with clobber(...)] { ... }` (§5.2). Assembly content
     /// is read from the raw source so arbitrary target syntax is preserved;
     /// `@[...]` placeholders are parsed as ordinary expressions.
-    fn parse_assembly(&mut self) -> Option<NodeId> {
+    fn parse_assembly(&mut self, attributes: &[crate::ast::Attribute]) -> Option<NodeId> {
         let start_token = self.position;
         self.bump(); // assembly
         let mut clobbers = None;
+        for attribute in attributes {
+            if attribute.name != "Clobber" {
+                continue;
+            }
+            let mut names = Vec::new();
+            for argument in &attribute.arguments {
+                let NodeKind::StringLiteral(literal) = self.ast.node(*argument).kind.clone() else {
+                    self.error_at(
+                        self.ast.span(*argument),
+                        "a Clobber attribute argument must be a string literal",
+                    );
+                    continue;
+                };
+                match crate::literal::decode_string(&literal.raw) {
+                    Ok(decoded) => names.push(String::from_utf8_lossy(&decoded.bytes).into_owned()),
+                    Err(message) => self.error_at(self.ast.span(*argument), message),
+                }
+            }
+            clobbers = Some(names);
+        }
         if self.at(TokenKind::Identifier) && self.token_text(self.peek()) == "with" {
             self.bump();
             if !(self.at(TokenKind::Identifier) && self.token_text(self.peek()) == "clobber") {

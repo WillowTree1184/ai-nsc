@@ -288,9 +288,22 @@ pub enum ScopedTarget {
     },
 }
 
+/// One attribute attached to a declaration, parameter or statement (§5.2).
+#[derive(Clone, Debug)]
+pub struct Attribute {
+    /// Attribute name.
+    pub name: String,
+    /// Attribute arguments.
+    pub arguments: Vec<NodeId>,
+    /// Span of the attribute.
+    pub span: Span,
+}
+
 /// The set of modifiers that can precede a definition (§9).
 #[derive(Clone, Debug, Default)]
 pub struct Modifiers {
+    /// Attributes preceding the modifiers (§5.2).
+    pub attributes: Vec<Attribute>,
     /// Base accessibility.
     pub accessibility: Accessibility,
     /// `scoped(...)` targets.

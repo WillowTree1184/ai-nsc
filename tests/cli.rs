@@ -4323,3 +4323,42 @@ fixed Main: () integer(4)
     );
     assert!(stderr.contains("NOLAA-Abandoned"), "{stderr}");
 }
+
+#[test]
+fn nolaa_abandon_attribute_warns() {
+    let stderr = check_source_ok(
+        "\
+class Token
+{
+}
+
+fixed Main: () integer(4)
+{
+    [NOLAA(NOLAAMode.Abandon)]
+    heap token: Token = Token();
+    return 0;
+}",
+    );
+    assert!(stderr.contains("NOLAA-Abandoned"), "{stderr}");
+}
+
+#[test]
+fn nolaa_retain_attribute_is_rejected_on_heap() {
+    let stderr = check_source(
+        "\
+class Token
+{
+}
+
+fixed Main: () integer(4)
+{
+    [NOLAA(NOLAAMode.Retain)]
+    heap token: Token = Token();
+    return 0;
+}",
+    );
+    assert!(
+        stderr.contains("not allowed on a heap definition"),
+        "{stderr}"
+    );
+}

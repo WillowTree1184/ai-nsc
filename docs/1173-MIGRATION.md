@@ -47,7 +47,8 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 
 - [x] NOLAA checks manual heap, never inserts dispose for it
 - [x] NOLAA-Abandoned warning
-- [ ] attribute modes and `Bind` target/SCC rules
+- [x] heap `[NOLAA(Abandon)]` / `[NOLAA(Bind, target)]` attributes
+- [ ] parameter/statement NOLAA modes (NoDemand/Borrow/Retain), SCC rules
 - [ ] NoDemand/Borrow/Retain linkable parameters and statement NoDemand
 - [ ] `Terminate` semantics (no dtors/finally/trap, exit code)
 - [ ] allocator failure via `IAllocator` + `Terminate`; remove allocation exceptions

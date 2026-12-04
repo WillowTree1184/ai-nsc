@@ -8260,6 +8260,86 @@ impl<'a> Sema<'a> {
         }
     }
 
+    /// Applies `[NOLAA(...)]` on a heap definition (Draft 1.173 §5.6/§12.1).
+    fn apply_nolaa_attribute(&mut self, _node: NodeId, declaration: &HeapDecl, local: LocalId) {
+        let attributes: Vec<crate::ast::Attribute> = declaration
+            .modifiers
+            .attributes
+            .iter()
+            .filter(|attribute| attribute.name == "NOLAA")
+            .cloned()
+            .collect();
+        for attribute in attributes {
+            let Some(mode_argument) = attribute.arguments.first().copied() else {
+                self.error(attribute.span, "NOLAA attribute requires a mode");
+                return;
+            };
+            let mode = match self.node_kind(mode_argument) {
+                NodeKind::MemberAccess(access) if access.name == "Abandon" => "Abandon",
+                NodeKind::MemberAccess(access) if access.name == "Bind" => "Bind",
+                NodeKind::MemberAccess(access) if access.name == "NoDemand" => "NoDemand",
+                NodeKind::MemberAccess(access) if access.name == "Borrow" => "Borrow",
+                NodeKind::MemberAccess(access) if access.name == "Retain" => "Retain",
+                _ => {
+                    self.error(
+                        self.span_of(mode_argument),
+                        "NOLAA mode must be Abandon, Bind, NoDemand, Borrow or Retain",
+                    );
+                    return;
+                }
+            };
+            match mode {
+                "Abandon" | "Bind" => {}
+                _ => {
+                    self.error(
+                        self.span_of(mode_argument),
+                        format!("NOLAA mode '{mode}' is not allowed on a heap definition"),
+                    );
+                    return;
+                }
+            }
+            if mode == "Bind" {
+                let Some(target_node) = attribute.arguments.get(1).copied() else {
+                    self.error(attribute.span, "NOLAA Bind requires a target");
+                    return;
+                };
+                let NodeKind::Name(target_name) = self.node_kind(target_node) else {
+                    self.error(
+                        self.span_of(target_node),
+                        "NOLAA Bind target must be a heap object",
+                    );
+                    return;
+                };
+                let Some(Symbol::Local(target_local)) = self.lookup(&target_name.name).cloned()
+                else {
+                    self.error(
+                        self.span_of(target_node),
+                        "NOLAA Bind target must be a heap object",
+                    );
+                    return;
+                };
+                if !self.heap_unit_locals.contains_key(&target_local) {
+                    self.error(
+                        self.span_of(target_node),
+                        "NOLAA Bind target must be a heap object",
+                    );
+                    return;
+                }
+                let required = local;
+                let required_by = target_local;
+                if required != required_by {
+                    let mut group = vec![required];
+                    group.push(required_by);
+                    group.sort_unstable();
+                    group.dedup();
+                    self.heap_groups.push(group);
+                }
+            } else if let Some(index) = self.heap_unit_locals.get(&local).copied() {
+                self.heap_units[index].abandoned = true;
+            }
+        }
+    }
+
     fn check_heap_statement(&mut self, node: NodeId, declaration: &HeapDecl) {
         // An explicit allocator expression must evaluate to an IAllocator (§5.4).
         let mut allocator = None;
@@ -8350,6 +8430,7 @@ impl<'a> Sema<'a> {
             local,
             block: self.current_block,
         });
+        self.apply_nolaa_attribute(node, declaration, local);
         if let Some(allocator) = allocator {
             self.result.heap_allocator_locals.insert(local, allocator);
         } else {

@@ -4411,3 +4411,43 @@ fixed Main: () integer(4) { return 0; }",
     );
     assert!(stderr.contains("not allowed on a parameter"), "{stderr}");
 }
+
+#[test]
+fn statement_nolaa_nodemand_is_accepted() {
+    let stderr = check_source_ok(
+        "\
+class Token
+{
+    public Value: integer(4);
+}
+
+fixed Main: () integer(4)
+{
+    heap token: Token = Token();
+    [NOLAA(NOLAAMode.NoDemand)]
+    token.Value = 1;
+    return token.Value;
+}",
+    );
+    assert!(!stderr.contains("not allowed on a statement"), "{stderr}");
+}
+
+#[test]
+fn statement_nolaa_retain_is_rejected() {
+    let stderr = check_source(
+        "\
+class Token
+{
+    public Value: integer(4);
+}
+
+fixed Main: () integer(4)
+{
+    heap token: Token = Token();
+    [NOLAA(NOLAAMode.Retain)]
+    token.Value = 1;
+    return token.Value;
+}",
+    );
+    assert!(stderr.contains("not allowed on a statement"), "{stderr}");
+}

@@ -28,6 +28,8 @@ pub struct Ast {
     pub roots: Vec<NodeId>,
     /// File this AST was parsed from.
     pub file: FileId,
+    /// Attributes attached to statements (Draft 1.173 §5.2).
+    pub statement_attributes: std::collections::HashMap<NodeId, Vec<Attribute>>,
 }
 
 impl Ast {
@@ -38,6 +40,7 @@ impl Ast {
             nodes: Vec::new(),
             roots: Vec::new(),
             file,
+            statement_attributes: std::collections::HashMap::new(),
         }
     }
 

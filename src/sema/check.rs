@@ -6982,7 +6982,41 @@ impl<'a> Sema<'a> {
         // `NOLAA.AssumeNoDemandNext` applies to exactly the next statement (§12.2).
         let active = self.pending_assume_no_demand.take();
         self.active_assume_no_demand = active;
+        let attributes = self
+            .ast
+            .statement_attributes
+            .get(&node)
+            .cloned()
+            .unwrap_or_default();
+        let previous_no_demand = self.statement_no_demand;
+        let mut no_demand = false;
+        for attribute in attributes {
+            if attribute.name != "NOLAA" {
+                continue;
+            }
+            let Some(mode) = attribute.arguments.first() else {
+                self.error(attribute.span, "NOLAA attribute requires a mode");
+                continue;
+            };
+            let NodeKind::MemberAccess(access) = self.node_kind(*mode) else {
+                self.error(
+                    self.span_of(*mode),
+                    "NOLAA mode must name a NOLAAMode member",
+                );
+                continue;
+            };
+            if access.name == "NoDemand" {
+                no_demand = true;
+            } else {
+                self.error(
+                    self.span_of(*mode),
+                    format!("NOLAA mode '{}' is not allowed on a statement", access.name),
+                );
+            }
+        }
+        self.statement_no_demand = no_demand;
         self.check_statement_inner(node);
+        self.statement_no_demand = previous_no_demand;
         self.active_assume_no_demand = None;
     }
 
@@ -8242,6 +8276,9 @@ impl<'a> Sema<'a> {
 
     /// Records a demand on all heap units reachable through a local (§12.2).
     fn note_unit_demand(&mut self, local: LocalId) {
+        if self.statement_no_demand {
+            return;
+        }
         let mut units = Vec::new();
         if let Some(index) = self.heap_unit_locals.get(&local).copied() {
             units.push(index);

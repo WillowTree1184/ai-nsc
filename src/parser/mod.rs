@@ -1161,6 +1161,47 @@ pub(crate) struct DefinitionHead {
 // Statements and declarations (§5, §3.7-3.8, §7)
 // ==========================================================================
 impl<'a> Parser<'a> {
+    /// Parses a statement, attaching leading attributes to statements that do
+    /// not carry them structurally (Draft 1.173 §5.2).
+    fn parse_attributed_statement(&mut self) -> Option<NodeId> {
+        let start = self.position;
+        if !(self.at(TokenKind::LeftBracket) && self.peek_at(1) == TokenKind::Identifier) {
+            return self.parse_statement();
+        }
+        let attributes = self.parse_attribute_list();
+        if attributes.is_empty() {
+            return self.parse_statement();
+        }
+        let kind = self.peek_kind();
+        let declaration_like = kind.is_keyword()
+            && matches!(
+                kind,
+                TokenKind::Class
+                    | TokenKind::Structure
+                    | TokenKind::Interface
+                    | TokenKind::Enumeration
+                    | TokenKind::Variant
+                    | TokenKind::Union
+                    | TokenKind::Module
+                    | TokenKind::Extension
+                    | TokenKind::Accessor
+                    | TokenKind::Operator
+                    | TokenKind::Local
+                    | TokenKind::Fixed
+                    | TokenKind::Heap
+                    | TokenKind::Linkable
+                    | TokenKind::Assembly
+            );
+        if declaration_like || is_modifier_token(kind) {
+            self.position = start;
+            return self.parse_statement();
+        }
+        let node = self.parse_statement()?;
+        self.ast.statement_attributes.insert(node, attributes);
+        Some(node)
+    }
+
+    /// Parses one statement (or block-level declaration).
     /// Parses one statement (or block-level declaration).
     pub(crate) fn parse_statement(&mut self) -> Option<NodeId> {
         let start_token = self.position;
@@ -1273,7 +1314,7 @@ impl<'a> Parser<'a> {
         while !self.at(TokenKind::RightBrace) && !self.at_end() {
             let before = self.position;
             let mut compile_time_if = false;
-            if let Some(statement) = self.parse_statement() {
+            if let Some(statement) = self.parse_attributed_statement() {
                 compile_time_if =
                     matches!(self.ast.node(statement).kind, NodeKind::CompileTimeIf(_));
                 statements.push(statement);
@@ -2858,7 +2899,7 @@ impl<'a> Parser<'a> {
         while !self.at(right) && !self.at_end() {
             let before = self.position;
             let mut compile_time_if = false;
-            if let Some(statement) = self.parse_statement() {
+            if let Some(statement) = self.parse_attributed_statement() {
                 compile_time_if =
                     matches!(self.ast.node(statement).kind, NodeKind::CompileTimeIf(_));
                 statements.push(statement);

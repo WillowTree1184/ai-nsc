@@ -1413,6 +1413,7 @@ pub fn analyze_with_options(
         heap_groups: Vec::new(),
         pending_assume_no_demand: None,
         active_assume_no_demand: None,
+        statement_no_demand: false,
         block_stack: Vec::new(),
         loop_blocks: Vec::new(),
     };
@@ -1657,6 +1658,8 @@ pub(crate) struct Sema<'a> {
     pub(crate) pending_assume_no_demand: Option<LocalId>,
     /// `NOLAA.AssumeNoDemandNext` target active for the statement being checked.
     pub(crate) active_assume_no_demand: Option<LocalId>,
+    /// `[NOLAA(NoDemand)]` active on the statement being checked.
+    pub(crate) statement_no_demand: bool,
     /// Enclosing code blocks (innermost last), for NOLAA jump safe points.
     pub(crate) block_stack: Vec<NodeId>,
     /// Loop body blocks (innermost last), for NOLAA break/continue safe points.

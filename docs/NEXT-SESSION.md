@@ -18,10 +18,12 @@
 
 ### Remaining work
 
-1. **D1 float → decimal precision.** Current conversion scales through an i64
+1. **D1 float → decimal precision (compiler implementation deviation;
+   language standard unchanged).** Current conversion scales through an i64
    coefficient, giving at most decimal32 7 / decimal64 16 / decimal128 18
    significant digits. Correct binary64→decimal128 conversion needs up to 34
-   digits and likely a big-integer or string-based implementation.
+   digits and likely a big-integer or string-based implementation. The fix
+   must stay in the compiler; do not modify the draft for it.
    Decimal literals already encode directly as BID constants up to 34 digits.
    Ignored regression: `tests/known_deviations_1173.rs`.
 2. **D2 draft defect at 1253.** Re-check the `class counter` example when the

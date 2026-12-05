@@ -27,6 +27,11 @@ whole programs now pass semantic analysis and code generation.
 
 ## D1 — float→decimal conversion is not correctly rounded
 
+**Classification.** This is a **compiler implementation deviation**, not a
+language-standard defect. The language standard needs no change: it already
+requires correctly rounded conversion (see below). The fix belongs in the
+compiler.
+
 **Rule.** `local-spec/Draft 1.1732.md:1521` requires conversions between
 decimal floating types and other basic types to round per IEEE 754-2008.
 `local-spec/Draft 1.1732.md:10810` requires decimal(4/8/16) to use BID.
@@ -80,7 +85,8 @@ correctly rounded decimal by one or more units in the last place.
 **Fix direction.** Implement binary→BID correctly rounded conversion without
 an `i64` coefficient bound, e.g. exact decomposition of the binary mantissa
 plus big-integer decimal rounding, or a correctly rounded string path.
-Remove the `#[ignore]` and make the regression above pass.
+Remove the `#[ignore]` and make the regression above pass. Do **not** change
+the language standard to accommodate the current implementation.
 
 **Tracking.** `docs/1173-CONFORMANCE.md`; migration checklist
 `docs/1173-MIGRATION.md`.
@@ -147,7 +153,8 @@ Not correctness bugs, but they limit what the current evidence proves:
 
 Do not merge `support/local-temp-version` into `main` until:
 
-1. D1 is fixed or an explicit exception is approved (decimal128 correctness).
+1. D1 is fixed in the compiler or an explicit exception is approved
+   (decimal128 correctness). The language standard is not modified for D1.
 2. D2 is re-checked against the released draft.
 3. All gates plus the three `tests/spec_1173.rs` audits pass on the released
    text, with the D2 whitelist updated and documented in

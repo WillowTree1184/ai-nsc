@@ -69,9 +69,11 @@ the released draft.
 
 ## Known deviations
 
-1. **float → decimal precision.** The conversion scales a binary float
-   through an `i64` coefficient, so it currently produces at most decimal32
-   7 / decimal64 16 / decimal128 18 significant digits. IEEE 754 correct
+1. **float → decimal precision.** This is a **compiler implementation
+   deviation**; the language standard requires correctly rounded conversion
+   and needs no change. The conversion scales a binary float through an
+   `i64` coefficient, so it currently produces at most decimal32 7 /
+   decimal64 16 / decimal128 18 significant digits. IEEE 754 correct
    conversion of a binary64 value to decimal128 requires up to 34 significant
    digits. Decimal literals are unaffected (direct BID constants up to 34
    digits). See `docs/1173-KNOWN-DEVIATIONS.md` D1.
@@ -85,6 +87,6 @@ the released draft.
 Before merging into `main`:
 
 1. Confirm the draft's official release text and re-check line 1253.
-2. Close the float→decimal precision deviation or record an approved
-   exception.
+2. Fix the float→decimal precision deviation in the compiler or record an
+   approved exception. The language standard is not changed for this.
 3. Re-run all gates and the three spec audits on the released draft.

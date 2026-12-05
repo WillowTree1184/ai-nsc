@@ -172,6 +172,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span,
         });
@@ -596,6 +597,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(cloned),
         });
@@ -712,6 +714,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(cloned),
         });
@@ -842,6 +845,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values,
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(cloned),
         });

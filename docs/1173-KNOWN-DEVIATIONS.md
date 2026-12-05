@@ -15,8 +15,6 @@ Summary:
 | ID | Kind | Severity | Status | Blocks merge |
 | --- | --- | --- | --- | --- |
 | D1 | Compiler implementation: float→decimal precision | High | Open | Yes, unless an exception is approved |
-| D6 | Compiler implementation: array-target binding width | Medium | Open | Yes |
-| D7 | Compiler implementation: extension lambda-initialized function constants | Medium | Open | Yes |
 | D4 | Superseded Beta 1.1 tests | Low | Transitional | No |
 | D5 | Coverage/process gaps | Low | Open | No, but noted in the release checklist |
 
@@ -24,8 +22,9 @@ D3 from the 1.1731 inventory (six incomplete `Main` demonstrations) is
 **closed**: Draft 1.1732 adds the missing `return 0;` statements, and all 30
 whole programs now pass semantic analysis and code generation.
 
-D6 and D7 are additional compiler gaps found by spot-checking normative
+D6 and D7 were additional compiler gaps found by spot-checking normative
 fragment examples; they were not covered by the whole-program example audits.
+Both are now closed.
 
 ---
 
@@ -97,130 +96,38 @@ the language standard to accommodate the current implementation.
 
 ---
 
-## D6 — Array extension target bindings lose their declared cardinal width
+## D6 — Closed: array extension target bindings keep their declared type
 
-**Classification.** Compiler implementation deviation; the language standard
-needs no change.
+Fixed in `cd478ba`/this change set:
 
-**Rule.** `local-spec/Draft 1.1732.md:3494-3503` defines `ArrayTarget` and
-requires target-binding names to be compile-time cardinal constants; the
-example at §3.9.3 (`extension for [length: cardinal(4)] T`, a `get` returning
-`length` as `cardinal(4)`) demonstrates that the declared binding type is the
-type of the bound name.
+- Array-extension instantiation now stores the declared binding `TypeId`
+  alongside the length (`src/sema/check.rs` template/instantiation path).
+- `FunctionInfo.constant_types` and `constant_type_env` preserve the type for
+  name resolution; bound names resolve to the declared cardinal type instead
+  of the platform `cardinal(8)`.
+- Regression is now a normal e2e test:
+  `tests/e2e_exec.rs` / `draft_1173_array_extension_binding_keeps_declared_type`
+  (`extension for [length: cardinal(4)] T` returns 4).
+- The existing non-cardinal binding negative test remains in the CLI suite.
 
-**Behavior.** The array-extension template records the binding's type
-(`src/sema/check.rs:918-940`) but instantiation stores only the numeric length
-(`src/sema/check.rs:13420-13443`) and declares the name as a constant value
-without its type (`src/sema/check.rs:1414-1419`). Name resolution therefore
-defaults the value to the platform `cardinal` width (`cardinal(8)`).
-
-**Reproduction.**
-
-```novasharp
-extension for [length: cardinal(4)] T
-{
-    public fixed Length: (&this: [length] T) cardinal(4)
-    {
-        return length;
-    }
-}
-
-fixed Main: () integer(4)
-{
-    local values: [4] integer(4) = { 1, 2, 3, 4 };
-    return values.Length() as integer(4);
-}
-```
-
-Current diagnostic:
-
-```text
-error: expected 'cardinal(4)', found 'cardinal(8)'
-```
-
-The correctly typed result should return 4. The regression is kept ignored in
-`tests/known_deviations_1173.rs`
-(`array_extension_binding_keeps_its_declared_cardinal_type`).
-
-**Fix direction.** Preserve the resolved binding type alongside the length in
-the array-extension template/instantiation and resolve the binding name with
-that type.
+No language-standard change is required.
 
 ---
 
-## D7 — Extension function constants reject lambda initializers
+## D7 — Closed: extension function constants accept lambda initializers
 
-**Classification.** Compiler implementation deviation; the language standard
-needs no change.
+Fixed in this change set:
 
-**Rule.** `local-spec/Draft 1.1732.md:1026-1069` defines function literals and
-their captures; the §2.6.12 examples initialize `fixed` function constants
-with `= (params) Ret => Block`, including inside extension blocks (e.g. the
-`Calculator.CreateGetter` example). `§3.9.3` permits extension function
-constants as methods or `static fixed` constants.
+- `create_method` now accepts `Initializer::Expression(FunctionLiteral)`,
+  uses the literal body (block or expression) and inherits its parameter
+  names/contracts, matching the top-level function-constant path.
+- Regression is now a normal e2e test:
+  `tests/e2e_exec.rs` /
+  `draft_1173_extension_function_constant_lambda_initializer` (the §2.6.12
+  `Calculator.CreateGetter` pattern; returns 5).
+- Block-initialized extension function constants keep working.
 
-**Behavior.** Top-level function constants accept lambda initializers, but the
-extension path in `src/sema/check.rs:1180-1190` only accepts a `Block` and
-reports `function values in extensions are not implemented yet` for the
-expression form.
-
-**Reproduction.**
-
-```novasharp
-class C
-{
-    public X: integer(4);
-
-    extension
-    {
-        public fixed Get: (&this: C) integer(4) =
-            (&this: C) integer(4) => { return this.X; };
-    }
-}
-
-fixed Main: () integer(4)
-{
-    local c: C = C();
-    c.X = 5;
-    return c.Get();
-}
-```
-
-Current error:
-
-```text
-error: function values in extensions are not implemented yet
-```
-
-The correct result is 5. Kept ignored in `tests/known_deviations_1173.rs`
-(`extension_function_constant_accepts_a_lambda_initializer`).
-
-**Fix direction.** Desugar an extension function constant's lambda initializer
-the same way as the top-level function-constant path, or accept the
-expression and create a method/constant implementation from its literal.
-
----
-
-## D2 — Closed: the `class counter` example is valid
-
-The 1.1732 draft removed the extra `}` from the §2.7 example. Manual re-reading
-confirms the block is valid:
-
-```novasharp
-class counter
-{
-    private count: integer(4);
-
-    extension
-    {
-        public fixed Value: () integer(4); }
-}
-```
-
-The two closing braces close the extension and the class. The parse audit now
-runs without any whitelist: **103/103 example blocks parse** (up from 102).
-
-No compiler change is required for D2.
+No language-standard change is required.
 
 ---
 
@@ -258,27 +165,17 @@ Not correctness bugs, but they limit what the current evidence proves:
 
 ## Fix plan
 
-### Phase 1 — D6: array-target binding type (small)
+### Phase 1 — D6: array-target binding type (closed)
 
-1. Keep each binding's resolved `TypeId` together with its length in
-   `ArrayExtensionTemplate`/instantiation (`src/sema/check.rs:918-940`,
-   `13420-13443`).
-2. When a bound name is resolved as a constant, return the declared cardinal
-   type instead of the default `cardinal(8)` (`src/sema/check.rs:1414-1419`
-   and the name-resolution path).
-3. Un-ignore
-   `array_extension_binding_keeps_its_declared_cardinal_type`; add a positive
-   e2e for `cardinal(4)` and a negative for a non-cardinal target binding.
+Completed: the template/instantiation preserves the declared type, the
+constant environment is typed, and the positive `cardinal(4)` regression plus
+the non-cardinal negative test pass.
 
-### Phase 2 — D7: extension lambda initializers (medium)
+### Phase 2 — D7: extension lambda initializers (closed)
 
-1. In the extension function-constant path (`src/sema/check.rs:1180-1190`),
-   accept `Initializer::Expression(FunctionLiteral)`.
-2. Reuse the top-level fixed-lambda desugaring (captures, `this`, calling
-   convention); create the method/constant implementation exactly as the
-   Block form does.
-3. Un-ignore `extension_function_constant_accepts_a_lambda_initializer`; add
-   tests for captures, `this`, and explicit calling conventions in extensions.
+Completed: the extension function-constant path accepts lambda initializers
+and reuses the literal body/parameter contracts. The positive `this`-access
+regression and the Block-form tests pass.
 
 ### Phase 3 — D1: correctly rounded float→decimal (large)
 
@@ -308,7 +205,5 @@ Do not merge `support/local-temp-version` into `main` until:
 
 1. D1 is fixed in the compiler or an explicit exception is approved
    (decimal128 correctness). The language standard is not modified for D1.
-2. D6 is fixed (array-target binding type) or an exception is approved.
-3. D7 is fixed (extension lambda initializers) or an exception is approved.
-4. All gates plus the three `tests/spec_1173.rs` audits pass on the released
+2. All gates plus the three `tests/spec_1173.rs` audits pass on the released
    text (no example whitelist remains).

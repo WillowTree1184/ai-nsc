@@ -1098,6 +1098,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(node),
         });
@@ -1137,10 +1138,6 @@ impl<'a> Sema<'a> {
         let scope: Vec<String> = owner_name.split('.').map(str::to_string).collect();
         let mangled = mangle_function(&scope, &declaration.name, &[self.spelling(ty)]);
         let index = self.result.globals.len() as u32;
-        eprintln!(
-            "DBG ext const {} access {:?}",
-            declaration.name, declaration.modifiers.accessibility
-        );
         self.result.globals.push(GlobalInfo {
             accessibility: declaration.modifiers.accessibility,
             scoped: Vec::new(),
@@ -1180,12 +1177,21 @@ impl<'a> Sema<'a> {
             self.create_generic_method_template(node, declaration, owner);
             return None;
         }
-        let (body, is_abstract) = match declaration.init {
-            Some(Initializer::Block(block)) => (Some(FunctionBody::Block(block)), false),
-            None => (None, true),
-            Some(Initializer::Expression(_)) => {
-                self.unsupported(self.span_of(node), "function values in extensions");
-                return None;
+        let (body, is_abstract, literal) = match declaration.init {
+            Some(Initializer::Block(block)) => (Some(FunctionBody::Block(block)), false, None),
+            None => (None, true, None),
+            Some(Initializer::Expression(expression)) => {
+                let NodeKind::FunctionLiteral(literal) = self.node_kind(expression).clone() else {
+                    self.unsupported(self.span_of(node), "function values in extensions");
+                    return None;
+                };
+                let body = match self.node_kind(literal.body) {
+                    NodeKind::Block(_) | NodeKind::VerbatimBlock(_) => {
+                        Some(FunctionBody::Block(literal.body))
+                    }
+                    _ => Some(FunctionBody::Expression(literal.body)),
+                };
+                (body, false, Some(literal))
             }
         };
         let owner_kind = match self.result.types.get(owner) {
@@ -1335,6 +1341,15 @@ impl<'a> Sema<'a> {
                 compile_time: false,
             },
         );
+        if let Some(literal) = &literal {
+            for (index, parameter) in literal.parameters.iter().enumerate() {
+                if let Some(signature) = parameters.get_mut(index) {
+                    signature.name = parameter.name.clone();
+                    signature.compile_time |= parameter.compile_time;
+                    signature.by_ref |= parameter.by_ref;
+                }
+            }
+        }
         let owner_name = match self.result.types.get(owner) {
             Type::Named(index) => self.result.type_defs[*index as usize]
                 .qualified_name
@@ -1408,6 +1423,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(node),
         });
@@ -1416,6 +1432,13 @@ impl<'a> Sema<'a> {
                 self.result.functions[index as usize]
                     .constant_values
                     .insert(name.clone(), *value as i128);
+            }
+        }
+        if let Some(types) = self.array_binding_types.last() {
+            for (name, ty) in types {
+                self.result.functions[index as usize]
+                    .constant_types
+                    .insert(name.clone(), *ty);
             }
         }
         self.result.functions[index as usize].accessibility = declaration.modifiers.accessibility;
@@ -1698,6 +1721,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span,
         });
@@ -1778,6 +1802,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(node),
         });
@@ -2614,6 +2639,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span,
         });
@@ -2622,6 +2648,13 @@ impl<'a> Sema<'a> {
                 self.result.functions[index as usize]
                     .constant_values
                     .insert(name.clone(), *value as i128);
+            }
+        }
+        if let Some(types) = self.array_binding_types.last() {
+            for (name, ty) in types {
+                self.result.functions[index as usize]
+                    .constant_types
+                    .insert(name.clone(), *ty);
             }
         }
         if with_this {
@@ -2981,6 +3014,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span,
         });
@@ -3274,6 +3308,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span,
         });
@@ -3282,6 +3317,13 @@ impl<'a> Sema<'a> {
                 self.result.functions[index as usize]
                     .constant_values
                     .insert(name.clone(), *value as i128);
+            }
+        }
+        if let Some(types) = self.array_binding_types.last() {
+            for (name, ty) in types {
+                self.result.functions[index as usize]
+                    .constant_types
+                    .insert(name.clone(), *ty);
             }
         }
         if let Type::Named(owner_index) = self.result.types.get(owner).clone() {
@@ -4274,6 +4316,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(node),
         });
@@ -4451,6 +4494,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             locals: Vec::new(),
             span: self.span_of(node),
         });
@@ -5968,6 +6012,8 @@ impl<'a> Sema<'a> {
             let environment = self.result.functions[current].environment;
             let captures = self.result.functions[current].captures.clone();
             let constant_values = self.result.functions[current].constant_values.clone();
+            let constant_types = self.result.functions[current].constant_types.clone();
+            let has_constant_env = !constant_values.is_empty() || !constant_types.is_empty();
             self.current_function = Some(current as u32);
             self.parameter_escapes
                 .insert(current as u32, vec![false; parameters.len()]);
@@ -5986,8 +6032,9 @@ impl<'a> Sema<'a> {
                     self.declare(capture.name.clone(), Symbol::Local(capture.local), span);
                 }
             }
-            if !constant_values.is_empty() {
+            if has_constant_env {
                 self.constant_env.push(constant_values.clone());
+                self.constant_type_env.push(constant_types.clone());
             }
             self.generic_env.push(generic_env);
             // Static fields of the owning class are in scope in a static method
@@ -6111,8 +6158,9 @@ impl<'a> Sema<'a> {
             for (span, message) in abandoned {
                 self.warn(span, message);
             }
-            if !constant_values.is_empty() {
+            if has_constant_env {
                 self.constant_env.pop();
+                self.constant_type_env.pop();
             }
             if environment {
                 self.pop_scope();
@@ -10232,7 +10280,12 @@ impl<'a> Sema<'a> {
                 .rev()
                 .find_map(|environment| environment.get(&name.name).copied())
             {
-                let ty = self.result.types.integer(false, 8);
+                let ty = self
+                    .constant_type_env
+                    .iter()
+                    .rev()
+                    .find_map(|environment| environment.get(&name.name).copied())
+                    .unwrap_or_else(|| self.result.types.integer(false, 8));
                 self.result.resolutions[node as usize] = Some(Resolution::Constant { ty, value });
                 return Some(ty);
             }
@@ -12123,6 +12176,7 @@ impl<'a> Sema<'a> {
             environment: true,
             captures,
             constant_values: inherited_constants,
+            constant_types: HashMap::new(),
             locals: capture_locals,
             span: span_of_function,
         });
@@ -13418,6 +13472,7 @@ impl<'a> Sema<'a> {
                 continue;
             }
             let mut lengths = HashMap::new();
+            let mut binding_types = HashMap::new();
             let mut compatible = true;
             for ((name, bound), length) in template.bindings.iter().zip(dimensions.iter()) {
                 if !self.is_integer(*bound) {
@@ -13425,6 +13480,7 @@ impl<'a> Sema<'a> {
                     break;
                 }
                 lengths.insert(name.clone(), *length);
+                binding_types.insert(name.clone(), *bound);
             }
             if !compatible {
                 continue;
@@ -13441,6 +13497,7 @@ impl<'a> Sema<'a> {
             environment.insert(template.parameter.name.clone(), element);
             self.generic_env.push(environment);
             self.array_binding_lengths.push(lengths);
+            self.array_binding_types.push(binding_types);
             let members = match self.node_kind(template.extension).clone() {
                 NodeKind::Extension(declaration) => declaration.members,
                 _ => Vec::new(),
@@ -13477,6 +13534,7 @@ impl<'a> Sema<'a> {
                 }
             }
             self.array_binding_lengths.pop();
+            self.array_binding_types.pop();
             self.generic_env.pop();
             self.result
                 .array_extension_instances

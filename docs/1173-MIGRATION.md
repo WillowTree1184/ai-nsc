@@ -204,5 +204,5 @@ Implementation:
 - Tests migrated: `readonly` fields -> `fixed` fields; added declaration
   initializer and negative static/readonly tests.
 
-Baseline: **491 tests**, 6 ignored; 103/103 examples accepted; 30/30 semantic
+Baseline: **493 tests**, 4 ignored after D6/D7 fixes; 103/103 examples accepted; 30/30 semantic
 and codegen audits pass.

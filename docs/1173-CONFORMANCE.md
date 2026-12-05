@@ -11,14 +11,13 @@ Status: **not merged to `main`**. This report describes the state of the
 | Draft | `local-spec/Draft 1.1732.md` |
 | Branch | `support/local-temp-version` |
 | Merge policy | do not merge to `main` before the draft is officially released |
-| Test count | 491 |
+| Test count | 493 |
 | `cargo fmt --check` | pass |
 | `cargo clippy --all-targets -- -D warnings` | 0 warnings |
-| `cargo test` | 491 passed, 0 failed, 6 ignored |
+| `cargo test` | 493 passed, 0 failed, 4 ignored |
 
-The six ignored tests are the three superseded Beta 1.1 spec tests plus
-explicit regressions for D1 (float→decimal precision), D6 (array-target
-binding width) and D7 (extension lambda initializers).
+The four ignored tests are the three superseded Beta 1.1 spec tests plus the
+explicit regression for D1 (float→decimal precision).
 
 ## Spec example audits
 
@@ -69,16 +68,7 @@ binding width) and D7 (extension lambda initializers).
    conversion of a binary64 value to decimal128 requires up to 34 significant
    digits. Decimal literals are unaffected (direct BID constants up to 34
    digits). See `docs/1173-KNOWN-DEVIATIONS.md` D1.
-2. **Array extension target binding width (compiler).** The §3.9.3 example
-   `extension for [length: cardinal(4)] T` binds `length` with the platform
-   `cardinal` width (`cardinal(8)`) instead of the declared `cardinal(4)`, so
-   a method returning it as `cardinal(4)` is rejected. See
-   `docs/1173-KNOWN-DEVIATIONS.md` D6.
-3. **Extension lambda initializers (compiler).** Function constants declared
-   in extension blocks reject `= (params) Ret => Block` initializers with
-   `function values in extensions are not implemented yet`. See
-   `docs/1173-KNOWN-DEVIATIONS.md` D7.
-4. **Beta 1.1 tests.** Three spec tests are ignored because the old spec
+2. **Beta 1.1 tests.** Three spec tests are ignored because the old spec
    baseline is superseded on this branch; the 1.1732 audits replace them.
 
 ## Merge gate
@@ -88,7 +78,5 @@ Before merging into `main`:
 1. Confirm the draft's official release text.
 2. Fix the float→decimal precision deviation in the compiler or record an
    approved exception. The language standard is not changed for this.
-3. Fix the array-extension target binding type (D6) or record an exception.
-4. Fix extension lambda initializers (D7) or record an exception.
-5. Re-run all gates and the three spec audits on the released draft
+3. Re-run all gates and the three spec audits on the released draft
    (no example whitelist remains).

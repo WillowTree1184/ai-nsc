@@ -408,6 +408,9 @@ pub struct FunctionInfo {
     /// Compile-time constants bound to `#` parameters of this specialization
     /// (§11.5).
     pub constant_values: HashMap<String, i128>,
+    /// Types of compile-time constants bound to `#` parameters or array
+    /// extension target bindings (§11.5/§3.9.3).
+    pub constant_types: HashMap<String, TypeId>,
     /// Facts values for EnvironmentFacts parameters of a specialization
     /// (parameter position, host flag).
     pub environment_facts: Vec<(usize, bool)>,
@@ -1416,6 +1419,8 @@ pub fn analyze_with_options(
         compile_time_deferred: false,
         compile_time_aborted: false,
         array_binding_lengths: Vec::new(),
+        array_binding_types: Vec::new(),
+        constant_type_env: Vec::new(),
         heap_groups: Vec::new(),
         pending_assume_no_demand: None,
         active_assume_no_demand: None,
@@ -1657,6 +1662,10 @@ pub(crate) struct Sema<'a> {
     /// Bound array dimension values while instantiating an array extension
     /// (§3.8.3).
     pub(crate) array_binding_lengths: Vec<HashMap<String, u64>>,
+    /// Declared types of the same array extension bindings.
+    pub(crate) array_binding_types: Vec<HashMap<String, TypeId>>,
+    /// Types of compile-time constants currently in scope.
+    pub(crate) constant_type_env: Vec<HashMap<String, TypeId>>,
     /// NOLAA existence-demand groups created by `NOLAA.Bind` (§12.2): each
     /// group is disposed at the same safe point.
     pub(crate) heap_groups: Vec<Vec<LocalId>>,
@@ -2292,6 +2301,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             environment_facts: Vec::new(),
             environment_object_facts: Vec::new(),
             locals: Vec::new(),
@@ -2495,6 +2505,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             environment_facts: Vec::new(),
             environment_object_facts: Vec::new(),
             locals: Vec::new(),
@@ -2577,6 +2588,7 @@ impl<'a> Sema<'a> {
             environment: false,
             captures: Vec::new(),
             constant_values: HashMap::new(),
+            constant_types: HashMap::new(),
             environment_facts: Vec::new(),
             environment_object_facts: Vec::new(),
             locals: Vec::new(),
@@ -2893,6 +2905,7 @@ impl<'a> Sema<'a> {
                     environment: false,
                     captures: Vec::new(),
                     constant_values: HashMap::new(),
+                    constant_types: HashMap::new(),
                     environment_facts: Vec::new(),
                     environment_object_facts: Vec::new(),
                     locals: Vec::new(),

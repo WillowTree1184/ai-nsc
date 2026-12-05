@@ -6381,3 +6381,46 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 7);
 }
+
+#[test]
+fn draft_1173_array_extension_binding_keeps_declared_type() {
+    let source = "\
+extension for [length: cardinal(4)] T
+{
+    public fixed Length: (&this: [length] T) cardinal(4)
+    {
+        return length;
+    }
+}
+
+fixed Main: () integer(4)
+{
+    local values: [4] integer(4) = { 1, 2, 3, 4 };
+    return values.Length() as integer(4);
+}";
+    // The bound `length` keeps its declared cardinal(4) type, not cardinal(8).
+    assert_eq!(run_program(source), 4);
+}
+
+#[test]
+fn draft_1173_extension_function_constant_lambda_initializer() {
+    let source = "\
+class C
+{
+    public X: integer(4);
+
+    extension
+    {
+        public fixed Get: (&this: C) integer(4) =
+            (&this: C) integer(4) => { return this.X; };
+    }
+}
+
+fixed Main: () integer(4)
+{
+    local c: C = C();
+    c.X = 5;
+    return c.Get();
+}";
+    assert_eq!(run_program(source), 5);
+}

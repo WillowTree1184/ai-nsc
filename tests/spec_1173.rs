@@ -1,8 +1,7 @@
-//! Draft 1.1731 conformance audit (migration in progress).
+//! Draft 1.1732 conformance audit (migration in progress).
 //!
-//! This target reads the local draft directly. It is ignored until the 1.1731
-//! migration reaches the full-example baseline; run it explicitly with:
-//! `cargo test --test spec_1173 -- --ignored --nocapture`.
+//! This target reads the local draft directly and runs parse/semantic/codegen
+//! audits as normal tests. The single remaining draft defect is whitelisted.
 
 use std::path::PathBuf;
 
@@ -13,7 +12,7 @@ use ainsc::source::SourceManager;
 fn spec_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("local-spec")
-        .join("Draft 1.1731.md")
+        .join("Draft 1.1732.md")
 }
 
 fn nova_examples(spec: &str) -> Vec<(usize, String)> {
@@ -38,11 +37,11 @@ fn nova_examples(spec: &str) -> Vec<(usize, String)> {
 
 #[test]
 fn every_1173_example_parses() {
-    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1731");
+    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1732");
     let examples = nova_examples(&spec);
     assert!(!examples.is_empty());
-    // Known draft defects/fragments in 1.1731 (recorded in the migration notes).
-    const NON_PROGRAM_FRAGMENTS: &[usize] = &[1253, 5345, 8787, 9957];
+    // Known draft defects/fragments in 1.1732 (recorded in the migration notes).
+    const NON_PROGRAM_FRAGMENTS: &[usize] = &[1253];
     let mut failures = Vec::new();
     for (line, source) in &examples {
         if NON_PROGRAM_FRAGMENTS.contains(line) {
@@ -73,7 +72,7 @@ fn every_1173_example_parses() {
         }
     }
     eprintln!(
-        "Draft 1.1731 parse audit: {} examples, {} failures",
+        "Draft 1.1732 parse audit: {} examples, {} failures",
         examples.len(),
         failures.len()
     );
@@ -83,16 +82,14 @@ fn every_1173_example_parses() {
     assert!(failures.is_empty(), "{} parse failures", failures.len());
 }
 
-/// Semantic audit of Draft 1.1731 examples. Ignored while migration is in
-/// progress; run with `cargo test --test spec_1173 -- --ignored --nocapture`.
+/// Semantic audit of Draft 1.1732 examples; run with `cargo test --test spec_1173 -- --ignored --nocapture`.
 #[test]
 fn sema_1173_audit() {
     use std::process::Command;
-    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1731");
+    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1732");
     let examples = nova_examples(&spec);
     const NON_PROGRAM_FRAGMENTS: &[usize] = &[
-        1253, 5345, 8787, 9957, // draft defects/fragments
-        4614, 4682, 6861, 6930, 6993, 7171, // demo Main bodies missing required return
+        1253, // draft defect: extra closing brace in the counter example
     ];
     let directory = std::env::temp_dir().join(format!("ainsc-1173-sema-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create temp dir");
@@ -129,7 +126,7 @@ fn sema_1173_audit() {
     }
     let _ = std::fs::remove_dir_all(&directory);
     eprintln!(
-        "Draft 1.1731 sema audit: {checked} examples, {} failures",
+        "Draft 1.1732 sema audit: {checked} examples, {} failures",
         failures.len()
     );
     for failure in failures.iter().take(60) {
@@ -138,15 +135,13 @@ fn sema_1173_audit() {
     assert!(failures.is_empty(), "{} semantic failures", failures.len());
 }
 
-/// Codegen audit of Draft 1.1731 whole programs. Ignored while migration is in
-/// progress; run with `cargo test --test spec_1173 -- --ignored --nocapture`.
+/// Codegen audit of Draft 1.1732 whole programs; run with `cargo test --test spec_1173 -- --ignored --nocapture`.
 #[test]
 fn codegen_1173_audit() {
     use std::process::Command;
-    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1731");
+    let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1732");
     let examples = nova_examples(&spec);
-    const NON_PROGRAM_FRAGMENTS: &[usize] =
-        &[1253, 5345, 8787, 9957, 4614, 4682, 6861, 6930, 6993, 7171];
+    const NON_PROGRAM_FRAGMENTS: &[usize] = &[1253];
     let directory = std::env::temp_dir().join(format!("ainsc-1173-codegen-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let mut checked = 0usize;
@@ -185,7 +180,7 @@ fn codegen_1173_audit() {
     }
     let _ = std::fs::remove_dir_all(&directory);
     eprintln!(
-        "Draft 1.1731 codegen audit: {checked} examples, {} failures",
+        "Draft 1.1732 codegen audit: {checked} examples, {} failures",
         failures.len()
     );
     for failure in failures.iter().take(40) {

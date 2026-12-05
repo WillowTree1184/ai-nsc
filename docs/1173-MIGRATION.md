@@ -1,7 +1,7 @@
 # Draft 1.173 migration (temporary branch)
 
 Branch: `support/local-temp-version`
-Local draft: `local-spec/Draft 1.1731.md` (patch version; originally 1.173)
+Local draft: `local-spec/Draft 1.1732.md` (patch version; originally 1.173)
 Merge gate: do not merge into `main` until the draft is officially released.
 
 ## Scope
@@ -73,9 +73,9 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 
 ### Phase 4: conformance
 
-- [x] Draft 1.1731 parse audit: 103 examples, 99 programs parse; 4 known draft defects/fragments whitelisted
-- [x] switch the main spec tests to `local-spec/Draft 1.1731.md`
-- [~] semantic/codegen conformance for all 103 examples (4 draft defects + 6 incomplete demos documented)
+- [x] Draft 1.1732 parse audit: 103 examples, 102 programs parse; 1 known draft defect (1253) whitelisted
+- [x] switch the main spec tests to `local-spec/Draft 1.1732.md`
+- [x] semantic/codegen conformance: 30/30 whole programs pass; fragments/draft defect excluded
 - [x] migrate existing test sources to the new syntax
 - [~] positive/negative/adversarial tests for every clause (broad coverage; no per-clause matrix yet)
 - [~] remove all legacy grammar; full gates pass; float→decimal precision deviation documented
@@ -98,7 +98,7 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 
 ## 1.1731 parse baseline (round 14)
 
-`tests/spec_1173.rs` reads `local-spec/Draft 1.1731.md` and parses every
+`tests/spec_1173.rs` reads `local-spec/Draft 1.1732.md` and parses every
 `novasharp` example. 103 blocks found; 99 parse. Four blocks are draft defects
 or fragments:
 
@@ -176,3 +176,33 @@ syntax examples compile end to end (though not all are executed by tests).
 - 483 tests green; 1.1731 parse/sema/codegen audits still pass.
 
 See `docs/1173-CONFORMANCE.md` for the current conformance report and known deviations.
+
+
+## Draft 1.1732 migration (latest)
+
+`local-spec/Draft 1.1732.md` changed:
+
+- `readonly` removed as a keyword/modifier and §9.7 removed; later sections
+  renumbered.
+- `fixed` fields added to class/structure bodies:
+  `FieldDefinition = { Attribute } { Modifier } [ "fixed" ] Name ...`.
+  They enter instance layout, may be initialized at the declaration, may be
+  assigned only in `construct`, and must not be `static`.
+- Three malformed examples fixed: 5345 (declaration/double return),
+  8787 (extra brace), 9957 (now a valid `fixed Add:` declaration).
+- Six incomplete `Main` examples now end with `return 0;` (4614, 4682, 6861,
+  6930, 6993, 7171).
+- The `class counter` example at 1253 still has an extra `}`.
+
+Implementation:
+
+- Parser tracks class/structure bodies so `fixed Name: Type` is a fixed field;
+  extension/module bodies reset the context back to function constants.
+- `Modifiers.fixed_field` and `FieldInfo.fixed_field` replace the old
+  readonly flag; static fixed fields are diagnosed.
+- `readonly` is no longer a keyword; old readonly sources are rejected.
+- Tests migrated: `readonly` fields -> `fixed` fields; added declaration
+  initializer and negative static/readonly tests.
+
+Baseline: **491 tests**, 4 ignored; 102/103 examples accepted; 30/30 semantic
+and codegen audits pass.

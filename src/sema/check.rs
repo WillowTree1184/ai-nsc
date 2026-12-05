@@ -535,7 +535,7 @@ impl<'a> Sema<'a> {
                     if field.modifiers.static_ {
                         self.error(
                             self.span_of(*member),
-                            "static fields are not allowed in Draft 1.173 (§9.14); use a global local variable",
+                            "static fields are not allowed in Draft 1.173 (§9.13); use a global local variable",
                         );
                         continue;
                     }
@@ -648,12 +648,18 @@ impl<'a> Sema<'a> {
                         Some(type_id),
                         self.span_of(*member),
                     );
+                    if field.modifiers.fixed_field && field.modifiers.static_ {
+                        self.error(
+                            self.span_of(*member),
+                            "a fixed field must not be static (§3.9.1)",
+                        );
+                    }
                     fields.push(FieldInfo {
                         name: field.name.clone(),
                         ty,
                         offset,
                         accessibility: field.modifiers.accessibility,
-                        readonly: field.modifiers.readonly,
+                        fixed_field: field.modifiers.fixed_field,
                         scoped: field_scoped,
                     });
                     field_initializers.push(match field.init {
@@ -1442,7 +1448,7 @@ impl<'a> Sema<'a> {
     fn create_static_constant(&mut self, node: NodeId, declaration: &FixedDecl, owner: TypeId) {
         self.error(
             self.span_of(node),
-            "static value constants are not allowed in Draft 1.173 (§9.14); use a global fixed value",
+            "static value constants are not allowed in Draft 1.173 (§9.13); use a global fixed value",
         );
         let Some(ty_node) = declaration.ty else {
             self.error(self.span_of(node), "a static constant requires a type");
@@ -1549,7 +1555,7 @@ impl<'a> Sema<'a> {
                 .insert(declaration.name.clone(), backing_global);
             return;
         }
-        let backing_readonly =
+        let backing_global_fixed =
             backing_global.is_some_and(|global| self.result.globals[global as usize].fixed);
         let mut getter = None;
         let mut setter = None;
@@ -1604,7 +1610,7 @@ impl<'a> Sema<'a> {
                     member.span,
                 );
             } else {
-                if backing_readonly && member.expression.is_none() && member.body.is_none() {
+                if backing_global_fixed && member.expression.is_none() && member.body.is_none() {
                     self.error(member.span, "a read-only backing cannot provide a setter");
                     return;
                 }
@@ -1724,7 +1730,7 @@ impl<'a> Sema<'a> {
         if parameters.iter().any(|parameter| parameter.name == "this") {
             self.error(
                 self.span_of(node),
-                "a static fixed method must not exist (§9.14/§3.9.3); use a non-static method or a static fixed function constant",
+                "a static fixed method must not exist (§9.13/§3.9.3); use a non-static method or a static fixed function constant",
             );
             return None;
         }
@@ -2737,7 +2743,7 @@ impl<'a> Sema<'a> {
                 }
             }
         }
-        let backing_readonly = backing_global
+        let backing_global_fixed = backing_global
             .is_some_and(|global| self.result.globals[global as usize].fixed)
             || backing_local
                 .is_some_and(|local| self.local_info(local).is_some_and(|info| info.fixed));
@@ -2826,7 +2832,7 @@ impl<'a> Sema<'a> {
                 getter_wanted = true;
                 getter_body = implementation;
             } else {
-                if backing_readonly {
+                if backing_global_fixed {
                     self.error(member.span, "a read-only backing cannot provide a setter");
                     return;
                 }
@@ -2839,7 +2845,7 @@ impl<'a> Sema<'a> {
                 getter_wanted = true;
                 getter_body = Some(FunctionBody::FreeBackingGet(global));
             }
-            if !setter_wanted && !backing_readonly {
+            if !setter_wanted && !backing_global_fixed {
                 setter_wanted = true;
                 setter_body = Some(FunctionBody::FreeBackingSet(global));
             }
@@ -2849,7 +2855,7 @@ impl<'a> Sema<'a> {
                 getter_wanted = true;
                 getter_body = Some(FunctionBody::LocalBackingGet { parameter: 0 });
             }
-            if !setter_wanted && !backing_readonly {
+            if !setter_wanted && !backing_global_fixed {
                 setter_wanted = true;
                 setter_body = Some(FunctionBody::LocalBackingSet { parameter: 0 });
             }
@@ -3774,7 +3780,7 @@ impl<'a> Sema<'a> {
         for member in &members {
             let (size, member_align) = self.size_align(member.ty);
             // `aligned(N)` on a union member is a byte offset from the union's
-            // base, not an alignment request (§9.14): it must not be adjusted.
+            // base, not an alignment request (§9.13): it must not be adjusted.
             let member_offset = match member.aligned {
                 Some(offset) => u64::from(offset),
                 None => 0,
@@ -7971,7 +7977,7 @@ impl<'a> Sema<'a> {
                 }
             },
             NodeKind::MemberAccess(_) | NodeKind::PointerMemberAccess(_) => {
-                self.check_readonly_assignment(node);
+                self.check_fixed_field_assignment(node);
             }
             NodeKind::Index(_) => {}
             NodeKind::Unary(unary) if unary.op == UnaryOp::Dereference => {}
@@ -8030,10 +8036,10 @@ impl<'a> Sema<'a> {
         self.result.nested_functions.insert(node, literal_node);
     }
 
-    /// Enforces `readonly` field assignment rules (§9.6): a readonly field may
+    /// Enforces fixed-field assignment rules (§3.9.1/§5.5): a fixed field may
     /// only be assigned inside a constructor of the declaring type or of a
     /// derived type.
-    fn check_readonly_assignment(&mut self, node: NodeId) {
+    fn check_fixed_field_assignment(&mut self, node: NodeId) {
         let Some(Resolution::Field { type_id, index }) =
             self.result.resolutions[node as usize].clone()
         else {
@@ -8042,14 +8048,14 @@ impl<'a> Sema<'a> {
         let Type::Named(owner_index) = self.types_of(type_id) else {
             return;
         };
-        let (field_name, readonly) = {
+        let (field_name, fixed_field) = {
             let definition = &self.result.type_defs[owner_index as usize];
             let Some(field) = definition.fields.get(index as usize) else {
                 return;
             };
-            (field.name.clone(), field.readonly)
+            (field.name.clone(), field.fixed_field)
         };
-        if !readonly {
+        if !fixed_field {
             return;
         }
         // Walk the base chain to the type that declares the field.
@@ -8102,7 +8108,9 @@ impl<'a> Sema<'a> {
         if !allowed {
             self.error(
                 self.span_of(node),
-                format!("'{field_name}' is readonly and can only be assigned in a constructor"),
+                format!(
+                    "fixed field '{field_name}' can only be assigned in a constructor (§3.9.1)"
+                ),
             );
         }
     }

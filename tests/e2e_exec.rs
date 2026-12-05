@@ -2985,11 +2985,11 @@ fixed Main: () integer(4)
 }
 
 #[test]
-fn readonly_fields_can_be_initialized_in_constructors() {
+fn fixed_fields_can_be_initialized_in_constructors() {
     let source = "\
 class Locked
 {
-    public readonly Value: integer(4);
+    public fixed Value: integer(4);
 
     extension
     {
@@ -6359,4 +6359,25 @@ fixed Main: () integer(4)
     // The coefficient has 34 significant digits, which exceeds i64 but fits
     // the BID128 coefficient field; it is encoded directly as a constant.
     assert_eq!(run_program(source), 2);
+}
+
+#[test]
+fn fixed_fields_can_have_declaration_initializers() {
+    let source = "\
+class Config
+{
+    public fixed Limit: integer(4) = 7;
+
+    extension
+    {
+        public fixed Get: (&this: Config) integer(4) { return this.Limit; }
+    }
+}
+
+fixed Main: () integer(4)
+{
+    local config: Config = Config();
+    return config.Get();
+}";
+    assert_eq!(run_program(source), 7);
 }

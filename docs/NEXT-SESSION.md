@@ -1,26 +1,31 @@
 # Handoff for the next session
 
-## Draft 1.1731 temporary branch (latest)
+## Draft 1.1732 temporary branch (latest)
 
-- Branch `support/local-temp-version`; last commit `93644a2`.
-- Authoritative draft: `local-spec/Draft 1.1731.md` (git-ignored).
-- **Do not merge to `main` until Draft 1.1731 is officially released.**
-- Gates: fmt, clippy, `cargo test` — **488 tests green**, 3 Beta 1.1 spec
-  tests ignored as superseded.
-- `tests/spec_1173.rs`: 99/103 example blocks parse (4 documented draft
-  defects: 1253, 5345, 8787, 9957); 24/30 whole programs pass sema (6
-  incomplete demos: 4614, 4682, 6861, 6930, 6993, 7171); 24/24 build.
-- Conformance report: `docs/1173-CONFORMANCE.md`.
+- Branch `support/local-temp-version`; see `git log -1` for the latest commit.
+- Authoritative draft: `local-spec/Draft 1.1732.md` (git-ignored).
+- **Do not merge to `main` until Draft 1.1732 is officially released.**
+- Gates: fmt, clippy, `cargo test` — **491 tests green**, 4 ignored
+  (3 Beta 1.1 spec tests + 1 float→decimal deviation regression).
+- `tests/spec_1173.rs`: 103 example blocks; 102 accepted (1 draft defect:
+  1253 has an extra `}`); 30/30 whole programs pass semantics; 30/30 build.
+- 1.1732 changes implemented: fixed fields (`fixed` in class/structure
+  bodies, declaration initializers, constructor-only assignment, static
+  rejected), `readonly` removed, three malformed examples fixed, six
+  incomplete `Main` demos given `return 0;`.
+- Conformance report: `docs/1173-CONFORMANCE.md`; deviations:
+  `docs/1173-KNOWN-DEVIATIONS.md`.
 
-### Remaining work on the 1.1731 branch
+### Remaining work
 
-1. **float → decimal precision.** Current conversion scales through an i64
+1. **D1 float → decimal precision.** Current conversion scales through an i64
    coefficient, giving at most decimal32 7 / decimal64 16 / decimal128 18
    significant digits. Correct binary64→decimal128 conversion needs up to 34
    digits and likely a big-integer or string-based implementation.
    Decimal literals already encode directly as BID constants up to 34 digits.
-2. Re-check the four malformed draft blocks once the official draft text is
-   available; decide whether the six `Main` demos are intentionally partial.
+   Ignored regression: `tests/known_deviations_1173.rs`.
+2. **D2 draft defect at 1253.** Re-check the `class counter` example when the
+   draft is released; the line may move.
 3. Optional: per-clause adversarial matrix; current adversarial tests live in
    `tests/adversarial_1173.rs` and the CLI/e2e suites.
 

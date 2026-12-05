@@ -195,8 +195,8 @@ pub struct FieldInfo {
     pub offset: u64,
     /// Base accessibility of the field (§9.1); `Unspecified` is private.
     pub accessibility: crate::ast::Accessibility,
-    /// Whether the field is `readonly` (§9.6).
-    pub readonly: bool,
+    /// Whether the field is a `fixed` field (§3.9.1).
+    pub fixed_field: bool,
     /// Accessibility clipping targets (§9.5).
     pub scoped: Vec<ScopedInfo>,
 }
@@ -2161,7 +2161,7 @@ impl<'a> Sema<'a> {
                     ty: *ty,
                     offset: *offset,
                     accessibility: crate::ast::Accessibility::Public,
-                    readonly: false,
+                    fixed_field: false,
                     scoped: Vec::new(),
                 })
                 .collect(),
@@ -2765,7 +2765,7 @@ impl<'a> Sema<'a> {
                         ty: optional_exception,
                         offset: 3 * pointer_size,
                         accessibility: crate::ast::Accessibility::Public,
-                        readonly: false,
+                        fixed_field: false,
                         scoped: Vec::new(),
                     }];
                     definition.field_initializers = vec![None];

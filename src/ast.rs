@@ -311,8 +311,8 @@ pub struct Modifiers {
     pub accessibility: Accessibility,
     /// `scoped(...)` targets.
     pub scoped: Vec<ScopedTarget>,
-    /// `readonly`
-    pub readonly: bool,
+    /// `fixed` field modifier (§3.9.1)
+    pub fixed_field: bool,
     /// `implicitable`
     pub implicitable: bool,
     /// `verbatim`

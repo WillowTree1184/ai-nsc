@@ -1,5 +1,5 @@
 # Spec conformance audit — defect register
-> Branch note (`support/local-temp-version`): this file tracks the `main`/Beta 1.1 baseline. For the Draft 1.1731 branch see `docs/1173-KNOWN-DEVIATIONS.md` and `docs/1173-CONFORMANCE.md`.
+> Branch note (`support/local-temp-version`): this file tracks the `main`/Beta 1.1 baseline. For the Draft 1.1732 branch see `docs/1173-KNOWN-DEVIATIONS.md` and `docs/1173-CONFORMANCE.md`.
 
 
 Working list of reproduced conformance defects against

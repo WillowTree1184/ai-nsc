@@ -952,12 +952,12 @@ fixed Main: () integer(4){ return 0; }",
 }
 
 #[test]
-fn readonly_fields_are_only_assigned_in_constructors() {
+fn fixed_fields_are_only_assigned_in_constructors() {
     let stderr = check_source(
         "\
 class Locked
 {
-    public readonly Value: integer(4);
+    public fixed Value: integer(4);
 
     extension
     {
@@ -973,7 +973,7 @@ fixed Main: () integer(4)
     return locked.Value;
 }",
     );
-    assert!(stderr.contains("readonly"), "{stderr}");
+    assert!(stderr.contains("fixed field"), "{stderr}");
 }
 
 #[test]
@@ -3138,9 +3138,12 @@ fixed Main: () integer(4)
 
 #[test]
 fn repeated_modifiers_are_rejected() {
-    let stderr = check_source(
+    let ok = check_source_ok(
         "\
-class Animal { public fixed Speak: (){ } }
+class Animal
+{
+    public fixed Speak: (){ }
+}
 class Dog : Animal { }
 
 fixed Main: () integer(4)
@@ -3148,7 +3151,7 @@ fixed Main: () integer(4)
     return 0;
 }",
     );
-    assert!(!stderr.contains("must not repeat"), "{stderr}");
+    assert!(!ok.contains("must not repeat"), "{ok}");
     let repeated = check_source(
         "\
 class Animal { public fixed Speak: (){ } }
@@ -4562,6 +4565,34 @@ structure Meter
     {
         operator +(left: Meter, right: Meter): Meter { return left; }
     }
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("error:"), "{stderr}");
+}
+
+#[test]
+fn static_fixed_fields_are_rejected_in_1173() {
+    let stderr = check_source(
+        "\
+class Config
+{
+    public static fixed Limit: integer(4);
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("static fields are not allowed"), "{stderr}");
+}
+
+#[test]
+fn readonly_is_no_longer_a_modifier_in_1173() {
+    let stderr = check_source(
+        "\
+class Config
+{
+    public readonly Limit: integer(4);
 }
 
 fixed Main: () integer(4) { return 0; }",

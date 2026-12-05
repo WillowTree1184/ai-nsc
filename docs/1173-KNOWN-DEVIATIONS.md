@@ -1,11 +1,11 @@
-# Draft 1.1731 known deviations — inventory and locations
+# Draft 1.1732 known deviations — inventory and locations
 
 Branch: `support/local-temp-version`  
-Authoritative draft: `local-spec/Draft 1.1731.md` (git-ignored)  
+Authoritative draft: `local-spec/Draft 1.1732.md` (git-ignored)  
 Inventory date: 2026-12-05  
 Status: **open**; the branch is not merged to `main`.
 
-This file is the authoritative deviation register for the Draft 1.1731
+This file is the authoritative deviation register for the Draft 1.1732
 temporary branch. `docs/COVERAGE.md`, `docs/CONFORMANCE.md`, `docs/AUDIT.md`
 and `docs/FINAL-AUDIT.md` describe the earlier `main`/Beta 1.1 baseline; they
 are not the source of truth for this branch.
@@ -15,18 +15,21 @@ Summary:
 | ID | Kind | Severity | Status | Blocks merge |
 | --- | --- | --- | --- | --- |
 | D1 | Compiler implementation: float→decimal precision | High | Open | Yes, unless an exception is approved |
-| D2 | Draft defects: 4 non-program examples | — | External | Yes, pending draft clarification |
-| D3 | Draft ambiguity: 6 incomplete `Main` demos | — | External | Yes, pending draft clarification |
+| D2 | Draft defect: 1 non-program example | — | External | Yes, pending draft clarification |
 | D4 | Superseded Beta 1.1 tests | Low | Transitional | No |
 | D5 | Coverage/process gaps | Low | Open | No, but noted in the release checklist |
+
+D3 from the 1.1731 inventory (six incomplete `Main` demonstrations) is
+**closed**: Draft 1.1732 adds the missing `return 0;` statements, and all 30
+whole programs now pass semantic analysis and code generation.
 
 ---
 
 ## D1 — float→decimal conversion is not correctly rounded
 
-**Rule.** `local-spec/Draft 1.1731.md:1525` requires conversions between
+**Rule.** `local-spec/Draft 1.1732.md:1521` requires conversions between
 decimal floating types and other basic types to round per IEEE 754-2008.
-`local-spec/Draft 1.1731.md:10809` requires decimal(4/8/16) to use BID.
+`local-spec/Draft 1.1732.md:10810` requires decimal(4/8/16) to use BID.
 
 **Behavior.** The implementation converts a binary float to decimal by
 scaling it to an integer coefficient, converting that coefficient through
@@ -79,53 +82,32 @@ an `i64` coefficient bound, e.g. exact decomposition of the binary mantissa
 plus big-integer decimal rounding, or a correctly rounded string path.
 Remove the `#[ignore]` and make the regression above pass.
 
-**Tracking.** `docs/1173-CONFORMANCE.md:80`; migration checklist
-`docs/1173-MIGRATION.md:81`.
+**Tracking.** `docs/1173-CONFORMANCE.md`; migration checklist
+`docs/1173-MIGRATION.md`.
 
 ---
 
-## D2 — Four draft example blocks are not valid programs
+## D2 — One draft example block is not a valid program
 
-These are defects/fragments **in the draft**, not compiler acceptance. They
-are the only examples skipped by `every_1173_example_parses`
-(`tests/spec_1173.rs:45`), and they are also excluded from the semantic and
+This is a defect in the draft, not compiler acceptance. It is the only
+example skipped by `every_1173_example_parses`
+(`tests/spec_1173.rs:45`), and it is also excluded from the semantic and
 codegen audits (`tests/spec_1173.rs:93`, `tests/spec_1173.rs:148`).
 
 | Draft line | Fence lines | Problem | Parser evidence |
 | --- | --- | --- | --- |
-| `1253` | `1252–1269` | Class/counter example has an extra `}`: the extension block closes `}` after `public fixed Value...; }`, then another `}`; brace balance is wrong. | `expected a name, found '}'` at extracted line 12 |
-| `5345` | `5344–5392` | Example mixes invalid declaration forms, including `fixed read = ...` (missing `:` before the function type) and `fixed ReadOrPass: () Result<...>: Result<...>` (two return-type colons). | multiple parse errors at extracted lines 28–31 |
-| `8787` | `8786–8812` | `Container` example has an extra `}` after `private fixed hidden: () integer(4); }` and then another `}`; brace balance is wrong. | `expected a name, found '}'` at extracted line 12 |
-| `9957` | `9956–9958` | Standalone parameter-type fragment `(#left: integer(4), #right: integer(4))`, not a complete program. | `expected '(' after '#'`, `expected ')'` |
+| `1253` | `1252–1266` | `class counter` example has an extra `}`: the extension member ends with `; }`, the extension closes `}`, and the class closes `}`, leaving one extra `}`. | `expected a name, found '}'` |
 
-Action: re-extract these blocks from the officially released draft and
-re-check whether they were fixed. Do not remove the whitelist until then.
+Action: re-extract this block from the officially released draft and re-check
+whether it was fixed. Do not remove the whitelist until then.
 
----
+The other three 1.1731 defects were fixed in 1.1732:
 
-## D3 — Six demonstration programs intentionally omit `return`
-
-`local-spec/Draft 1.1731.md:7682` requires a non-void function to terminate
-all control-flow paths with `return`. Six examples declare
-`fixed Main: () integer(4)` but have no `return`; they illustrate other
-statements (factorial/operators, `if`, `while`, `do while`, `for`, arrays).
-The compiler rejects them correctly with `not all code paths of this
-function return a value`.
-
-| Draft line | Fence lines | Demonstrated construct |
-| --- | --- | --- |
-| `4614` | `4613–4653` | `Vector2`/operators demonstration; `Main` has no return |
-| `4682` | `4681–4699` | unary negation; `Main` has no return |
-| `6861` | `6860–6896` | `if`/`else if`; `Main` has no return |
-| `6930` | `6929–6959` | `while`; `Main` has no return |
-| `6993` | `6992–7011` | `do while`; `Main` has no return |
-| `7171` | `7170–7253` | `for`/arrays; `Main` has no return |
-
-Whitelisted for the semantic/codegen audits at
-`tests/spec_1173.rs:93–95` and `tests/spec_1173.rs:148–149`. If the released
-draft adds returns, these lines must be removed from the whitelist and the
-audits re-run; if the draft considers them partial demonstrations, the
-exemption becomes permanent and must be documented next to the examples.
+- `5345` — `fixed read` declaration and the double return type of
+  `ReadOrPass` are corrected.
+- `8787` — the extra `}` after `private fixed hidden` is removed.
+- `9957` — the standalone type fragment is now
+  `fixed Add: (#left: integer(4), #right: integer(4)) integer(4);`.
 
 ---
 
@@ -138,7 +120,7 @@ On this branch the old `tests/spec_examples.rs` baseline is superseded by
 - `tests/spec_examples.rs:101` — `sema_clean_spec_programs_compile`
 - `tests/spec_examples.rs:173` — `only_documented_spec_programs_fail_semantics`
 
-They are **not** 1.1731 conformance evidence. The 1.1731 parse/semantic/
+They are **not** 1.1732 conformance evidence. The 1.1732 parse/semantic/
 codegen audits replace them. Remove or re-point them when the branch merges
 and the old baseline is retired.
 
@@ -150,13 +132,14 @@ Not correctness bugs, but they limit what the current evidence proves:
 
 1. **No per-clause adversarial matrix.** Broad positive/negative/adversarial
    coverage exists (CLI, e2e, `tests/adversarial_1173.rs`), but not one test
-   per normative bullet. Tracked at `docs/1173-MIGRATION.md:80`.
-2. **Parsed fragments are not all executed.** The 103 blocks yield 99 parsed
-   programs; only 24 whole programs with a single `Main` complete
-   semantic/codegen audits. The remaining blocks are fragments or
-   demonstration snippets, so “99 parse” does not mean “99 executable”.
-3. **Draft-driven whitelists.** D2/D3 are line-number-based; any draft edit
-   shifts them. The whitelist must be re-derived from the released text.
+   per normative bullet. Tracked at `docs/1173-MIGRATION.md`.
+2. **Parsed fragments are not all executed.** The 103 blocks yield 102 parsed
+   programs (one draft defect skipped); only 30 whole programs with a single
+   `Main` complete semantic/codegen audits. The remaining blocks are
+   fragments or demonstration snippets, so “102 parse” does not mean “102
+   executable”.
+3. **Draft-driven whitelist.** D2 is line-number-based; any draft edit shifts
+   it. The whitelist must be re-derived from the released text.
 
 ---
 
@@ -165,8 +148,7 @@ Not correctness bugs, but they limit what the current evidence proves:
 Do not merge `support/local-temp-version` into `main` until:
 
 1. D1 is fixed or an explicit exception is approved (decimal128 correctness).
-2. D2 lines are re-checked against the released draft.
-3. D3 is resolved (add `return` or mark the examples as partial).
-4. All gates plus the three `tests/spec_1173.rs` audits pass on the released
-   text, with D2/D3 whitelists updated and documented in
+2. D2 is re-checked against the released draft.
+3. All gates plus the three `tests/spec_1173.rs` audits pass on the released
+   text, with the D2 whitelist updated and documented in
    `docs/1173-CONFORMANCE.md`.

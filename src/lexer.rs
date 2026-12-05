@@ -93,8 +93,6 @@ pub enum TokenKind {
     Protected,
     /// `scoped`
     Scoped,
-    /// `readonly`
-    Readonly,
     /// `implicitable`
     Implicitable,
     /// `verbatim`
@@ -319,8 +317,8 @@ impl TokenKind {
             Cardinal, Case, Catch, Class, Continue, Decimal, Dispose, Do, Else, Enumeration,
             Extension, False, Finally, Fixed, Float, For, Heap, If, Implicitable, In, Integer,
             Interface, Is, Linkable, Local, Manual, Match, Module, Operator, Override, Owner,
-            Private, Protected, Public, Readonly, Return, Scoped, Sealed, Static, Structure, This,
-            Throw, Trap, True, Ucs2, Ucs4, Uninitialized, Union, Use, Utf16, Utf32, Utf8, Variant,
+            Private, Protected, Public, Return, Scoped, Sealed, Static, Structure, This, Throw,
+            Trap, True, Ucs2, Ucs4, Uninitialized, Union, Use, Utf16, Utf32, Utf8, Variant,
             Virtual, When, While, Wildcard,
         };
         Some(match text {
@@ -346,7 +344,6 @@ impl TokenKind {
             "private" => Private,
             "protected" => Protected,
             "scoped" => Scoped,
-            "readonly" => Readonly,
             "implicitable" => Implicitable,
 
             "manual" => Manual,
@@ -427,7 +424,6 @@ impl TokenKind {
                 | Private
                 | Protected
                 | Scoped
-                | Readonly
                 | Implicitable
                 | Verbatim
                 | Manual
@@ -578,7 +574,6 @@ impl TokenKind {
             Private => "private",
             Protected => "protected",
             Scoped => "scoped",
-            Readonly => "readonly",
             Implicitable => "implicitable",
             Verbatim => "verbatim",
             Manual => "manual",
@@ -1294,9 +1289,9 @@ mod tests {
             vec![Identifier, Identifier, Identifier, Integer, Cardinal, Float, Boolean, Eof]
         );
         assert_eq!(
-            kinds("public private protected scoped readonly implicitable manual abstract virtual override sealed aligned static"),
+            kinds("public private protected scoped implicitable manual abstract virtual override sealed aligned static"),
             vec![
-                Public, Private, Protected, Scoped, Readonly, Implicitable, Manual,
+                Public, Private, Protected, Scoped, Implicitable, Manual,
                 Abstract, Virtual, Override, Sealed, Aligned, Static, Eof
             ]
         );

@@ -79,6 +79,8 @@ pub(crate) struct Parser<'a> {
     forced_keyword: bool,
     /// Stop postfix `[...]` indexing at a Draft 1.173 `#if` branch bracket.
     pub(crate) stop_at_branch_bracket: bool,
+    /// Inside a class/structure body, where `fixed Name: Type` is a fixed field.
+    in_type_body: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -97,6 +99,7 @@ impl<'a> Parser<'a> {
             shadow_scopes: vec![std::collections::HashSet::new()],
             forced_keyword: false,
             stop_at_branch_bracket: false,
+            in_type_body: false,
         }
     }
 
@@ -516,10 +519,6 @@ impl<'a> Parser<'a> {
                 TokenKind::Scoped => {
                     self.bump();
                     modifiers.scoped = self.parse_scoped_targets();
-                }
-                TokenKind::Readonly => {
-                    self.bump();
-                    modifiers.readonly = true;
                 }
                 TokenKind::Implicitable => {
                     self.bump();
@@ -1282,7 +1281,10 @@ impl<'a> Parser<'a> {
                 }
             }
         }
+        let previous_type_body = self.in_type_body;
+        self.in_type_body = matches!(kind, ClassLikeKind::Class | ClassLikeKind::Structure);
         let members = self.parse_member_block()?;
+        self.in_type_body = previous_type_body;
         self.pop_shadow_scope();
         let span = self.span_between(start_token, self.position);
         let declaration = ClassDecl {
@@ -1495,7 +1497,10 @@ impl<'a> Parser<'a> {
         self.bump();
         let (name, _) = self.parse_name()?;
         self.declare_shadow_name(&name);
+        let previous_type_body = self.in_type_body;
+        self.in_type_body = false;
         let members = self.parse_member_block()?;
+        self.in_type_body = previous_type_body;
         let span = self.span_between(start_token, self.position);
         Some(self.ast.push(
             span,
@@ -1515,7 +1520,10 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        let previous_type_body = self.in_type_body;
+        self.in_type_body = false;
         let members = self.parse_member_block()?;
+        self.in_type_body = previous_type_body;
         let span = self.span_between(start_token, self.position);
         Some(
             self.ast
@@ -2064,6 +2072,14 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_fixed(&mut self, modifiers: Modifiers) -> Option<NodeId> {
+        if self.in_type_body {
+            // Draft 1.1732 §3.9.1: `fixed` in a class/structure body is a
+            // fixed field, not a function constant.
+            self.bump();
+            let mut modifiers = modifiers;
+            modifiers.fixed_field = true;
+            return self.parse_field(modifiers);
+        }
         let start_token = self.position;
         self.bump();
         let mut modifiers = modifiers;
@@ -2972,7 +2988,7 @@ impl<'a> Parser<'a> {
 fn modifiers_is_empty(modifiers: &Modifiers) -> bool {
     modifiers.accessibility == Accessibility::Unspecified
         && modifiers.scoped.is_empty()
-        && !modifiers.readonly
+        && !modifiers.fixed_field
         && !modifiers.implicitable
         && !modifiers.verbatim
         && !modifiers.manual
@@ -2998,7 +3014,6 @@ fn is_modifier_token(kind: TokenKind) -> bool {
             | TokenKind::Private
             | TokenKind::Protected
             | TokenKind::Scoped
-            | TokenKind::Readonly
             | TokenKind::Implicitable
             | TokenKind::Manual
             | TokenKind::Abstract

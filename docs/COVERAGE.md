@@ -1,5 +1,5 @@
 # Beta 1.1 coverage matrix
-> Branch note (`support/local-temp-version`): this file tracks the `main`/Beta 1.1 baseline. For the Draft 1.1731 branch see `docs/1173-KNOWN-DEVIATIONS.md` and `docs/1173-CONFORMANCE.md`.
+> Branch note (`support/local-temp-version`): this file tracks the `main`/Beta 1.1 baseline. For the Draft 1.1732 branch see `docs/1173-KNOWN-DEVIATIONS.md` and `docs/1173-CONFORMANCE.md`.
 
 
 Status against `docs/LanguageSpecification/docs/specification/zh-cn.md`. The specification is the source of

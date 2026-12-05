@@ -1,4 +1,4 @@
-//! Explicit, ignored regressions for known Draft 1.1731 deviations.
+//! Explicit, ignored regressions for known Draft 1.1732 deviations.
 //!
 //! These tests document behavior the branch does not yet implement. They are
 //! intentionally ignored so the gate stays green; see

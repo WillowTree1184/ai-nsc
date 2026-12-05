@@ -1,4 +1,6 @@
 # Spec conformance audit — defect register
+> Branch note (`support/local-temp-version`): this file tracks the `main`/Beta 1.1 baseline. For the Draft 1.1731 branch see `docs/1173-KNOWN-DEVIATIONS.md` and `docs/1173-CONFORMANCE.md`.
+
 
 Working list of reproduced conformance defects against
 `docs/LanguageSpecification/docs/specification/zh-cn.md` (earlier entries were reproduced against 1.152/1.153 and retain their historical numbering). The audit was a read-only review of the compiler at

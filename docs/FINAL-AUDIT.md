@@ -1,4 +1,6 @@
 # Final conformance audit (Beta 1.1 / Draft 1.162 semantics)
+> Branch note (`support/local-temp-version`): this file tracks the `main`/Beta 1.1 baseline. For the Draft 1.1731 branch see `docs/1173-KNOWN-DEVIATIONS.md` and `docs/1173-CONFORMANCE.md`.
+
 
 Date: 2026-11-19
 Branch: `main`

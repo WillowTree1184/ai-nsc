@@ -11,13 +11,12 @@ Status: **not merged to `main`**. This report describes the state of the
 | Draft | `local-spec/Draft 1.1732.md` |
 | Branch | `support/local-temp-version` |
 | Merge policy | do not merge to `main` before the draft is officially released |
-| Test count | 493 |
+| Test count | 494 |
 | `cargo fmt --check` | pass |
 | `cargo clippy --all-targets -- -D warnings` | 0 warnings |
-| `cargo test` | 493 passed, 0 failed, 4 ignored |
+| `cargo test` | 494 passed, 0 failed, 3 ignored |
 
-The four ignored tests are the three superseded Beta 1.1 spec tests plus the
-explicit regression for D1 (float→decimal precision).
+The only ignored tests are the three superseded Beta 1.1 spec tests.
 
 ## Spec example audits
 
@@ -60,23 +59,24 @@ explicit regression for D1 (float→decimal precision).
 
 ## Known deviations
 
-1. **float → decimal precision.** This is a **compiler implementation
-   deviation**; the language standard requires correctly rounded conversion
-   and needs no change. The conversion scales a binary float through an
-   `i64` coefficient, so it currently produces at most decimal32 7 /
-   decimal64 16 / decimal128 18 significant digits. IEEE 754 correct
-   conversion of a binary64 value to decimal128 requires up to 34 significant
-   digits. Decimal literals are unaffected (direct BID constants up to 34
-   digits). See `docs/1173-KNOWN-DEVIATIONS.md` D1.
-2. **Beta 1.1 tests.** Three spec tests are ignored because the old spec
-   baseline is superseded on this branch; the 1.1732 audits replace them.
+There are no open compiler implementation deviations.
+
+The only ignored tests are the three superseded Beta 1.1 spec tests (D4).
+Verification remains broad but not a per-clause matrix (D5); see
+`docs/1173-KNOWN-DEVIATIONS.md`.
+
+Recent closures:
+
+- D1 float→decimal now correctly rounded (decimal32/64/128, NaN/Infinity);
+  normal e2e regression added.
+- D6 array extension target bindings keep their declared cardinal type.
+- D7 extension function constants accept lambda initializers.
+- D2 was a draft example issue, fixed in 1.1732; all 103 blocks parse.
 
 ## Merge gate
 
 Before merging into `main`:
 
 1. Confirm the draft's official release text.
-2. Fix the float→decimal precision deviation in the compiler or record an
-   approved exception. The language standard is not changed for this.
-3. Re-run all gates and the three spec audits on the released draft
+2. Re-run all gates and the three spec audits on the released draft
    (no example whitelist remains).

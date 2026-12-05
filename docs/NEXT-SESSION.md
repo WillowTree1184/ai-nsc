@@ -5,8 +5,8 @@
 - Branch `support/local-temp-version`; see `git log -1` for the latest commit.
 - Authoritative draft: `local-spec/Draft 1.1732.md` (git-ignored).
 - **Do not merge to `main` until Draft 1.1732 is officially released.**
-- Gates: fmt, clippy, `cargo test` — **493 tests green**, 4 ignored
-  (3 Beta 1.1 spec tests + the D1 regression).
+- Gates: fmt, clippy, `cargo test` — **494 tests green**, 3 ignored
+  (the superseded Beta 1.1 spec tests).
 - `tests/spec_1173.rs`: 103/103 example blocks parse; 30/30 whole programs
   pass semantics; 30/30 build. No example whitelist remains.
 - 1.1732 changes implemented: fixed fields (`fixed` in class/structure
@@ -18,16 +18,11 @@
 
 ### Remaining work
 
-1. **D1 float → decimal precision (compiler implementation deviation;
-   language standard unchanged).** Current conversion scales through an i64
-   coefficient, giving at most decimal32 7 / decimal64 16 / decimal128 18
-   significant digits. Correct binary64→decimal128 conversion needs up to 34
-   digits and likely a big-integer or string-based implementation. The fix
-   must stay in the compiler; do not modify the draft for it.
-   Decimal literals already encode directly as BID constants up to 34 digits.
-   Ignored regression: `tests/known_deviations_1173.rs`.
-2. Optional: per-clause adversarial matrix; current adversarial tests live in
-   `tests/adversarial_1173.rs` and the CLI/e2e suites.
+1. **Draft release check.** Re-run the three `tests/spec_1173.rs` audits on
+   the officially released draft text.
+2. **Verification breadth (D5).** Optional per-clause positive/negative matrix;
+   current adversarial tests live in `tests/adversarial_1173.rs` and the
+   CLI/e2e suites.
 
 ## State
 

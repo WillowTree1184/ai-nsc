@@ -8050,10 +8050,10 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         Ok(value.into())
     }
 
-    /// Converts a binary float to decimal by scaling with 10^N and rounding to
-    /// nearest integer, then dividing by the same power of ten. N is bounded by
-    /// the target decimal precision (decimal128 uses 18 digits because the
-    /// intermediate coefficient must fit i64).
+    #[allow(unsafe_code)]
+    /// Converts a binary float to a correctly rounded BID decimal by asking
+    /// libc for the correctly rounded decimal string at the target precision
+    /// and accumulating its digits with BID arithmetic (Draft 1.1732 §3.2).
     fn convert_float_to_decimal(
         &mut self,
         value: BasicValueEnum<'ctx>,
@@ -8061,6 +8061,9 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         to: u8,
     ) -> Result<BasicValueEnum<'ctx>, String> {
         let f64_type = self.context.f64_type();
+        let i64_type = self.context.i64_type();
+        let i8_type = self.context.i8_type();
+        let i32_type = self.context.i32_type();
         let source = value.into_float_value();
         let source = if source.get_type() == f64_type {
             source
@@ -8069,77 +8072,232 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                 .build_float_ext(source, f64_type, "float_to_decimal64")
                 .map_err(|error| format!("cannot widen float: {error}"))?
         };
+        // Split sign and magnitude through the bit pattern so negative zero is
+        // preserved and NaN/Infinity signs can be reconstructed.
+        let bits = self
+            .builder
+            .build_bit_cast(source, i64_type, "decimal_float_bits")
+            .map_err(|error| format!("cannot inspect float: {error}"))?
+            .into_int_value();
+        let sign_mask = i64_type.const_int(0x8000_0000_0000_0000, false);
+        let sign_bits = self
+            .builder
+            .build_and(bits, sign_mask, "decimal_sign_bits")
+            .map_err(|error| format!("cannot inspect sign: {error}"))?;
+        let negative = self
+            .builder
+            .build_int_compare(
+                IntPredicate::NE,
+                sign_bits,
+                i64_type.const_zero(),
+                "decimal_negative",
+            )
+            .map_err(|error| format!("cannot test sign: {error}"))?;
+        let magnitude_bits = self
+            .builder
+            .build_and(
+                bits,
+                i64_type.const_int(0x7fff_ffff_ffff_ffff, false),
+                "decimal_magnitude_bits",
+            )
+            .map_err(|error| format!("cannot clear sign: {error}"))?;
+        let magnitude = self
+            .builder
+            .build_bit_cast(magnitude_bits, f64_type, "decimal_magnitude")
+            .map_err(|error| format!("cannot reconstruct float: {error}"))?
+            .into_float_value();
         let zero = f64_type.const_zero();
         let is_nan = self
             .builder
             .build_float_compare(FloatPredicate::UNO, source, source, "decimal_nan")
             .map_err(|error| format!("cannot test float: {error}"))?;
-        let positive_inf = self
+        let is_inf = self
             .builder
             .build_float_compare(
                 FloatPredicate::OEQ,
-                source,
+                magnitude,
                 f64_type.const_float(f64::INFINITY),
                 "decimal_inf",
             )
-            .map_err(|error| format!("cannot test float: {error}"))?;
-        let negative_inf = self
-            .builder
-            .build_float_compare(
-                FloatPredicate::OEQ,
-                source,
-                f64_type.const_float(f64::NEG_INFINITY),
-                "decimal_neg_inf",
-            )
-            .map_err(|error| format!("cannot test float: {error}"))?;
-        let is_inf = self
-            .builder
-            .build_or(positive_inf, negative_inf, "decimal_inf_any")
-            .map_err(|error| format!("cannot combine float tests: {error}"))?;
-        let negative = self
-            .builder
-            .build_float_compare(FloatPredicate::OLT, source, zero, "decimal_negative")
-            .map_err(|error| format!("cannot test sign: {error}"))?;
+            .map_err(|error| format!("cannot test infinity: {error}"))?;
         let special = self
             .builder
             .build_or(is_nan, is_inf, "decimal_special")
-            .map_err(|error| format!("cannot combine float tests: {error}"))?;
+            .map_err(|error| format!("cannot combine tests: {error}"))?;
         let safe = self
             .builder
-            .build_select(special, zero, source, "decimal_safe")
+            .build_select(special, zero, magnitude, "decimal_safe")
             .map_err(|error| format!("cannot select float: {error}"))?
             .into_float_value();
-        let digits: i64 = match to {
+
+        // `%.*e` with precision = significant digits - 1 is correctly rounded
+        // by glibc; accumulate the digits with BID arithmetic so coefficients
+        // larger than i64/i128 field limits are represented exactly.
+        let digits: u64 = match to {
             4 => 7,
             8 => 16,
-            _ => 18,
+            _ => 34,
         };
-        let scale = 10f64.powi(digits as i32);
-        let scaled = self
+        let format = match to {
+            4 => "%.6e",
+            8 => "%.15e",
+            _ => "%.33e",
+        };
+        let buffer = self
             .builder
-            .build_float_mul(safe, f64_type.const_float(scale), "decimal_scaled")
-            .map_err(|error| format!("cannot scale float: {error}"))?;
-        let half = self
+            .build_alloca(i8_type.array_type(64), "decimal_buffer")
+            .map_err(|error| format!("cannot allocate decimal buffer: {error}"))?;
+        let i8_ptr = self.context.ptr_type(AddressSpace::default());
+        let buffer_ptr = self
             .builder
-            .build_select(
-                negative,
-                f64_type.const_float(-0.5),
-                f64_type.const_float(0.5),
-                "decimal_half",
+            .build_pointer_cast(buffer, i8_ptr, "decimal_buffer_ptr")
+            .map_err(|error| format!("cannot cast decimal buffer: {error}"))?;
+        let format_ptr = self
+            .builder
+            .build_global_string_ptr(format, "decimal_format")
+            .map_err(|error| format!("cannot create decimal format: {error}"))?;
+        let pointer_bits = u32::from(self.sema.types.pointer_size()) * 8;
+        let size_type = self
+            .context
+            .custom_width_int_type(
+                std::num::NonZeroU32::new(pointer_bits)
+                    .ok_or_else(|| "decimal size type width is zero".to_string())?,
             )
-            .map_err(|error| format!("cannot select rounding: {error}"))?
-            .into_float_value();
-        let rounded = self
+            .map_err(|error| format!("cannot create size type: {error}"))?;
+        let snprintf_type =
+            i32_type.fn_type(&[i8_ptr.into(), size_type.into(), i8_ptr.into()], true);
+        let snprintf = self
+            .module
+            .get_function("snprintf")
+            .unwrap_or_else(|| self.module.add_function("snprintf", snprintf_type, None));
+        let buffer_size = size_type.const_int(64, false);
+        self.builder
+            .build_call(
+                snprintf,
+                &[
+                    buffer_ptr.into(),
+                    buffer_size.into(),
+                    format_ptr.as_pointer_value().into(),
+                    safe.into(),
+                ],
+                "decimal_format_call",
+            )
+            .map_err(|error| format!("cannot format decimal: {error}"))?;
+
+        let zero_bid = self.gen_decimal_integer_literal(to, 0)?;
+        let ten_bid = self.gen_decimal_integer_literal(to, 10)?;
+        let mut result = zero_bid;
+        for index in 0..digits {
+            // The string is `d.ddd...e±xx`: skip the decimal point at 1.
+            let position = if index == 0 { 0 } else { index + 1 };
+            let position_value = i64_type.const_int(position, false);
+            let pointer = unsafe {
+                self.builder
+                    .build_gep(i8_type, buffer_ptr, &[position_value], "decimal_digit_ptr")
+                    .map_err(|error| format!("cannot address decimal digit: {error}"))?
+            };
+            let character = self
+                .builder
+                .build_load(i8_type, pointer, "decimal_digit")
+                .map_err(|error| format!("cannot load decimal digit: {error}"))?
+                .into_int_value();
+            let digit = self
+                .builder
+                .build_int_sub(
+                    character,
+                    i8_type.const_int(u64::from(b'0'), false),
+                    "decimal_digit_value",
+                )
+                .map_err(|error| format!("cannot decode decimal digit: {error}"))?;
+            let digit = self
+                .builder
+                .build_int_z_extend(digit, i64_type, "decimal_digit64")
+                .map_err(|error| format!("cannot widen decimal digit: {error}"))?;
+            let digit_bid = self.gen_decimal_integer_from_value(to, digit)?;
+            result = self.gen_decimal_binary(BinaryOp::Multiply, result, ten_bid, to)?;
+            result = self.gen_decimal_binary(BinaryOp::Add, result, digit_bid, to)?;
+        }
+
+        // The decimal exponent follows `e`, starting at offset digits + 1; the
+        // sign is at offset digits + 2. strtol handles `+`/`-` and the digits.
+        let exponent_position = i64_type.const_int(digits + 2, false);
+        let exponent_pointer = unsafe {
+            self.builder
+                .build_gep(
+                    i8_type,
+                    buffer_ptr,
+                    &[exponent_position],
+                    "decimal_exponent_ptr",
+                )
+                .map_err(|error| format!("cannot address decimal exponent: {error}"))?
+        };
+        let strtol_type = i64_type.fn_type(&[i8_ptr.into(), i8_ptr.into(), i32_type.into()], false);
+        let strtol = self
+            .module
+            .get_function("strtol")
+            .unwrap_or_else(|| self.module.add_function("strtol", strtol_type, None));
+        let exponent = self
             .builder
-            .build_float_add(scaled, half, "decimal_rounded")
-            .map_err(|error| format!("cannot round float: {error}"))?;
-        let coefficient = self
+            .build_call(
+                strtol,
+                &[
+                    exponent_pointer.into(),
+                    i8_ptr.const_null().into(),
+                    i32_type.const_int(10, false).into(),
+                ],
+                "decimal_exponent",
+            )
+            .map_err(|error| format!("cannot parse decimal exponent: {error}"))?
+            .try_as_basic_value()
+            .basic()
+            .ok_or_else(|| "decimal exponent produced no value".to_string())?
+            .into_int_value();
+        // The string has `digits` significant digits: coefficient C represents
+        // C * 10^(exponent - (digits - 1)).
+        let scale = self
             .builder
-            .build_float_to_signed_int(rounded, self.context.i64_type(), "decimal_coefficient")
-            .map_err(|error| format!("cannot convert coefficient: {error}"))?;
-        let coefficient = self.gen_decimal_integer_from_value(to, coefficient)?;
-        let power = self.gen_decimal_integer_literal(to, 10i64.pow(digits as u32))?;
-        let normal = self.gen_decimal_binary(BinaryOp::Divide, coefficient, power, to)?;
+            .build_int_sub(
+                exponent,
+                i64_type.const_int(digits - 1, false),
+                "decimal_scale",
+            )
+            .map_err(|error| format!("cannot compute decimal scale: {error}"))?;
+        let zero_i64 = i64_type.const_zero();
+        let negative_scale = self
+            .builder
+            .build_int_compare(IntPredicate::SLT, scale, zero_i64, "decimal_scale_negative")
+            .map_err(|error| format!("cannot test decimal scale: {error}"))?;
+        let negated_scale = self
+            .builder
+            .build_int_sub(zero_i64, scale, "decimal_scale_abs")
+            .map_err(|error| format!("cannot negate decimal scale: {error}"))?;
+        let division_count = self
+            .builder
+            .build_select(negative_scale, negated_scale, zero_i64, "decimal_divisions")
+            .map_err(|error| format!("cannot select decimal divisions: {error}"))?
+            .into_int_value();
+        let multiplication_count = self
+            .builder
+            .build_select(negative_scale, zero_i64, scale, "decimal_multiplications")
+            .map_err(|error| format!("cannot select decimal multiplications: {error}"))?
+            .into_int_value();
+        result = self.gen_decimal_repeat(
+            result,
+            division_count,
+            BinaryOp::Divide,
+            ten_bid,
+            to,
+            "decimal_div_loop",
+        )?;
+        result = self.gen_decimal_repeat(
+            result,
+            multiplication_count,
+            BinaryOp::Multiply,
+            ten_bid,
+            to,
+            "decimal_mul_loop",
+        )?;
+        result = self.gen_decimal_negate_conditional(result, negative, to)?;
         let nan_value = self.decimal_special_constant(to, false, false)?;
         let inf_value = self.decimal_special_constant(to, true, false)?;
         let inf_value = self.gen_decimal_negate_conditional(inf_value, negative, to)?;
@@ -8148,8 +8306,83 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             .build_select(is_nan, nan_value, inf_value, "decimal_special_value")
             .map_err(|error| format!("cannot select special decimal: {error}"))?;
         self.builder
-            .build_select(special, special_value, normal, "decimal_converted")
+            .build_select(special, special_value, result, "decimal_converted")
             .map_err(|error| format!("cannot select decimal: {error}"))
+    }
+
+    /// Repeats a BID multiply or divide by a constant `count` times.
+    fn gen_decimal_repeat(
+        &mut self,
+        initial: BasicValueEnum<'ctx>,
+        count: IntValue<'ctx>,
+        op: BinaryOp,
+        factor: BasicValueEnum<'ctx>,
+        bytes: u8,
+        name: &str,
+    ) -> Result<BasicValueEnum<'ctx>, String> {
+        let function = self.current_llvm_function()?;
+        let i64_type = self.context.i64_type();
+        let int_type = match bytes {
+            4 => self.context.i32_type(),
+            8 => self.context.i64_type(),
+            _ => self.context.i128_type(),
+        };
+        let preheader = self
+            .builder
+            .get_insert_block()
+            .ok_or_else(|| "decimal loop has no insertion block".to_string())?;
+        let condition_block = self
+            .context
+            .append_basic_block(function, &format!("{name}_condition"));
+        let body_block = self
+            .context
+            .append_basic_block(function, &format!("{name}_body"));
+        let exit_block = self
+            .context
+            .append_basic_block(function, &format!("{name}_exit"));
+        self.builder
+            .build_unconditional_branch(condition_block)
+            .map_err(|error| format!("cannot enter decimal loop: {error}"))?;
+        self.builder.position_at_end(condition_block);
+        let index = self
+            .builder
+            .build_phi(i64_type, &format!("{name}_index"))
+            .map_err(|error| format!("cannot create loop index: {error}"))?;
+        let value = self
+            .builder
+            .build_phi(int_type, &format!("{name}_value"))
+            .map_err(|error| format!("cannot create loop value: {error}"))?;
+        index.add_incoming(&[(&i64_type.const_zero(), preheader)]);
+        value.add_incoming(&[(&initial, preheader)]);
+        let done = self
+            .builder
+            .build_int_compare(
+                IntPredicate::UGE,
+                index.as_basic_value().into_int_value(),
+                count,
+                &format!("{name}_done"),
+            )
+            .map_err(|error| format!("cannot test decimal loop: {error}"))?;
+        self.builder
+            .build_conditional_branch(done, exit_block, body_block)
+            .map_err(|error| format!("cannot branch decimal loop: {error}"))?;
+        self.builder.position_at_end(body_block);
+        let next_index = self
+            .builder
+            .build_int_add(
+                index.as_basic_value().into_int_value(),
+                i64_type.const_int(1, false),
+                &format!("{name}_next_index"),
+            )
+            .map_err(|error| format!("cannot increment decimal loop: {error}"))?;
+        let next_value = self.gen_decimal_binary(op, value.as_basic_value(), factor, bytes)?;
+        self.builder
+            .build_unconditional_branch(condition_block)
+            .map_err(|error| format!("cannot continue decimal loop: {error}"))?;
+        index.add_incoming(&[(&next_index, body_block)]);
+        value.add_incoming(&[(&next_value, body_block)]);
+        self.builder.position_at_end(exit_block);
+        Ok(value.as_basic_value())
     }
 
     /// Applies decimal negation only when `condition` is true.

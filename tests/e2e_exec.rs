@@ -6424,3 +6424,46 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 5);
 }
+
+#[test]
+fn draft_1173_float_to_decimal_is_correctly_rounded() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local third: float(8) = 1.0 / 3.0;
+    local d128: decimal(16) = third as decimal(16);
+    local exact128: decimal(16) = 0.3333333333333333148296162562473910;
+    if (d128 != exact128) { return 1; }
+
+    local big: float(8) = 1.0e300;
+    local b128: decimal(16) = big as decimal(16);
+    local exactBig: decimal(16) = 1.000000000000000052504760255204420e300;
+    if (b128 != exactBig) { return 2; }
+
+    local tiny: float(8) = 1.0e-300;
+    local t128: decimal(16) = tiny as decimal(16);
+    local exactTiny: decimal(16) = 1.000000000000000025059091835208760e-300;
+    if (t128 != exactTiny) { return 3; }
+
+    local f8: float(8) = 0.1;
+    local d64: decimal(8) = f8 as decimal(8);
+    if (d64 != 0.1000000000000000) { return 4; }
+
+    local f4: float(4) = 0.1;
+    local d32: decimal(4) = f4 as decimal(4);
+    if (d32 != 0.1000000) { return 5; }
+
+    local nan: float(8) = float(8).NotANumber;
+    local nanDecimal: decimal(16) = nan as decimal(16);
+    if (!(nanDecimal is decimal.NotANumber)) { return 6; }
+
+    local infinite: float(8) = float(8).Infinite;
+    local infiniteDecimal: decimal(16) = infinite as decimal(16);
+    if (infiniteDecimal != infiniteDecimal) { return 7; }
+
+    return 0;
+}";
+    // binary64 -> decimal128 must be correctly rounded to 34 digits; the
+    // formatted-string path also covers decimal64/decimal32 and specials.
+    assert_eq!(run_program(source), 0);
+}

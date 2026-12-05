@@ -15,7 +15,6 @@ Summary:
 | ID | Kind | Severity | Status | Blocks merge |
 | --- | --- | --- | --- | --- |
 | D1 | Compiler implementation: float→decimal precision | High | Open | Yes, unless an exception is approved |
-| D2 | Draft defect: 1 non-program example | — | External | Yes, pending draft clarification |
 | D6 | Compiler implementation: array-target binding width | Medium | Open | Yes |
 | D7 | Compiler implementation: extension lambda-initialized function constants | Medium | Open | Yes |
 | D4 | Superseded Beta 1.1 tests | Low | Transitional | No |
@@ -202,27 +201,26 @@ expression and create a method/constant implementation from its literal.
 
 ---
 
-## D2 — One draft example block is not a valid program
+## D2 — Closed: the `class counter` example is valid
 
-This is a defect in the draft, not compiler acceptance. It is the only
-example skipped by `every_1173_example_parses`
-(`tests/spec_1173.rs:45`), and it is also excluded from the semantic and
-codegen audits (`tests/spec_1173.rs:93`, `tests/spec_1173.rs:148`).
+The 1.1732 draft removed the extra `}` from the §2.7 example. Manual re-reading
+confirms the block is valid:
 
-| Draft line | Fence lines | Problem | Parser evidence |
-| --- | --- | --- | --- |
-| `1253` | `1252–1266` | `class counter` example has an extra `}`: the extension member ends with `; }`, the extension closes `}`, and the class closes `}`, leaving one extra `}`. | `expected a name, found '}'` |
+```novasharp
+class counter
+{
+    private count: integer(4);
 
-Action: re-extract this block from the officially released draft and re-check
-whether it was fixed. Do not remove the whitelist until then.
+    extension
+    {
+        public fixed Value: () integer(4); }
+}
+```
 
-The other three 1.1731 defects were fixed in 1.1732:
+The two closing braces close the extension and the class. The parse audit now
+runs without any whitelist: **103/103 example blocks parse** (up from 102).
 
-- `5345` — `fixed read` declaration and the double return type of
-  `ReadOrPass` are corrected.
-- `8787` — the extra `}` after `private fixed hidden` is removed.
-- `9957` — the standalone type fragment is now
-  `fixed Add: (#left: integer(4), #right: integer(4)) integer(4);`.
+No compiler change is required for D2.
 
 ---
 
@@ -253,10 +251,56 @@ Not correctness bugs, but they limit what the current evidence proves:
    `Main` complete semantic/codegen audits. The remaining blocks are
    fragments or demonstration snippets, so “102 parse” does not mean “102
    executable”.
-3. **Draft-driven whitelist.** D2 is line-number-based; any draft edit shifts
-   it. The whitelist must be re-derived from the released text.
+3. **No example whitelist remains.** All 103 blocks parse, so any future
+   example regression is visible in the normal parse audit.
 
 ---
+
+## Fix plan
+
+### Phase 1 — D6: array-target binding type (small)
+
+1. Keep each binding's resolved `TypeId` together with its length in
+   `ArrayExtensionTemplate`/instantiation (`src/sema/check.rs:918-940`,
+   `13420-13443`).
+2. When a bound name is resolved as a constant, return the declared cardinal
+   type instead of the default `cardinal(8)` (`src/sema/check.rs:1414-1419`
+   and the name-resolution path).
+3. Un-ignore
+   `array_extension_binding_keeps_its_declared_cardinal_type`; add a positive
+   e2e for `cardinal(4)` and a negative for a non-cardinal target binding.
+
+### Phase 2 — D7: extension lambda initializers (medium)
+
+1. In the extension function-constant path (`src/sema/check.rs:1180-1190`),
+   accept `Initializer::Expression(FunctionLiteral)`.
+2. Reuse the top-level fixed-lambda desugaring (captures, `this`, calling
+   convention); create the method/constant implementation exactly as the
+   Block form does.
+3. Un-ignore `extension_function_constant_accepts_a_lambda_initializer`; add
+   tests for captures, `this`, and explicit calling conventions in extensions.
+
+### Phase 3 — D1: correctly rounded float→decimal (large)
+
+1. Choose an implementation path and document it:
+   - exact binary mantissa decomposition + big-integer decimal rounding, or
+   - a correctly rounded string-based conversion.
+2. Implement for decimal32/64/128, including subnormals, signed zero, NaN and
+   infinity, with round-to-nearest-even.
+3. Keep decimal literals on the direct BID-constant path.
+4. Un-ignore `float_to_decimal128_is_correctly_rounded`; add cases for 0.1,
+   1/3, values near the decimal128 precision boundary, and special values.
+5. No change to the language standard.
+
+### Phase 4 — Verification closure (D5)
+
+1. Run semantic/codegen checks over all 103 example blocks and classify every
+   failure as valid/invalid/fragment; do not rely only on the 30 whole
+   programs.
+2. Add a per-clause positive/negative matrix for the normative rules touched by
+   this work (fixed fields, extensions, decimal, accessors).
+3. Re-run gates and the three audits; update this file and
+   `docs/1173-CONFORMANCE.md`.
 
 ## Merge gate
 
@@ -266,7 +310,5 @@ Do not merge `support/local-temp-version` into `main` until:
    (decimal128 correctness). The language standard is not modified for D1.
 2. D6 is fixed (array-target binding type) or an exception is approved.
 3. D7 is fixed (extension lambda initializers) or an exception is approved.
-4. D2 is re-checked against the released draft.
-5. All gates plus the three `tests/spec_1173.rs` audits pass on the released
-   text, with the D2 whitelist updated and documented in
-   `docs/1173-CONFORMANCE.md`.
+4. All gates plus the three `tests/spec_1173.rs` audits pass on the released
+   text (no example whitelist remains).

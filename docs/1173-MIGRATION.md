@@ -73,7 +73,7 @@ Draft 1.173 is a breaking revision, not only a memory-model update:
 
 ### Phase 4: conformance
 
-- [x] Draft 1.1732 parse audit: 103 examples, 102 programs parse; 1 known draft defect (1253) whitelisted
+- [x] Draft 1.1732 parse audit: 103/103 example blocks parse; no whitelist
 - [x] switch the main spec tests to `local-spec/Draft 1.1732.md`
 - [x] semantic/codegen conformance: 30/30 whole programs pass; fragments/draft defect excluded
 - [x] migrate existing test sources to the new syntax
@@ -204,5 +204,5 @@ Implementation:
 - Tests migrated: `readonly` fields -> `fixed` fields; added declaration
   initializer and negative static/readonly tests.
 
-Baseline: **491 tests**, 4 ignored; 102/103 examples accepted; 30/30 semantic
+Baseline: **491 tests**, 6 ignored; 103/103 examples accepted; 30/30 semantic
 and codegen audits pass.

@@ -88,16 +88,12 @@ fn sema_1173_audit() {
     use std::process::Command;
     let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1732");
     let examples = nova_examples(&spec);
-    const NON_PROGRAM_FRAGMENTS: &[usize] = &[
-        1253, // draft defect: extra closing brace in the counter example
-    ];
     let directory = std::env::temp_dir().join(format!("ainsc-1173-sema-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let mut checked = 0usize;
     let mut failures = Vec::new();
     for (line, source) in &examples {
-        if NON_PROGRAM_FRAGMENTS.contains(line)
-            || !source.contains("fixed Main")
+        if !source.contains("fixed Main")
             || source.matches("fixed Main").count() != 1
             || source.contains("// ...")
         {
@@ -141,14 +137,12 @@ fn codegen_1173_audit() {
     use std::process::Command;
     let spec = std::fs::read_to_string(spec_path()).expect("read Draft 1.1732");
     let examples = nova_examples(&spec);
-    const NON_PROGRAM_FRAGMENTS: &[usize] = &[1253];
     let directory = std::env::temp_dir().join(format!("ainsc-1173-codegen-{}", std::process::id()));
     std::fs::create_dir_all(&directory).expect("create temp dir");
     let mut checked = 0usize;
     let mut failures = Vec::new();
     for (line, source) in &examples {
-        if NON_PROGRAM_FRAGMENTS.contains(line)
-            || !source.contains("fixed Main")
+        if !source.contains("fixed Main")
             || source.matches("fixed Main").count() != 1
             || source.contains("// ...")
         {

@@ -26,18 +26,9 @@ binding width) and D7 (extension lambda initializers).
 
 | Audit | Result |
 | --- | --- |
-| `every_1173_example_parses` | 103 novasharp blocks; 102 accepted, 1 documented draft defect |
+| `every_1173_example_parses` | 103 novasharp blocks; 103 accepted |
 | `sema_1173_audit` | 30 whole programs; 30 pass semantics |
 | `codegen_1173_audit` | 30 whole programs with a single `Main`; 30 build |
-
-### Remaining draft defect (1)
-
-- `1253` — the `class counter` example has one extra closing `}` for the
-  class/extension braces. Extracted block fails with
-  `expected a name, found '}'`.
-
-The line is whitelisted in `tests/spec_1173.rs` and must be re-checked against
-the released draft.
 
 ## Implemented 1.1732 surface
 
@@ -87,18 +78,17 @@ the released draft.
    in extension blocks reject `= (params) Ret => Block` initializers with
    `function values in extensions are not implemented yet`. See
    `docs/1173-KNOWN-DEVIATIONS.md` D7.
-4. **Draft defect.** The `class counter` example at line 1253 has an extra
-   closing brace; it is not accepted by the parser.
-5. **Beta 1.1 tests.** Three spec tests are ignored because the old spec
+4. **Beta 1.1 tests.** Three spec tests are ignored because the old spec
    baseline is superseded on this branch; the 1.1732 audits replace them.
 
 ## Merge gate
 
 Before merging into `main`:
 
-1. Confirm the draft's official release text and re-check line 1253.
+1. Confirm the draft's official release text.
 2. Fix the float→decimal precision deviation in the compiler or record an
    approved exception. The language standard is not changed for this.
 3. Fix the array-extension target binding type (D6) or record an exception.
 4. Fix extension lambda initializers (D7) or record an exception.
-5. Re-run all gates and the three spec audits on the released draft.
+5. Re-run all gates and the three spec audits on the released draft
+   (no example whitelist remains).

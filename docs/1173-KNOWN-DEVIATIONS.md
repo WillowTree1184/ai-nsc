@@ -16,12 +16,17 @@ Summary:
 | --- | --- | --- | --- | --- |
 | D1 | Compiler implementation: float→decimal precision | High | Open | Yes, unless an exception is approved |
 | D2 | Draft defect: 1 non-program example | — | External | Yes, pending draft clarification |
+| D6 | Compiler implementation: array-target binding width | Medium | Open | Yes |
+| D7 | Compiler implementation: extension lambda-initialized function constants | Medium | Open | Yes |
 | D4 | Superseded Beta 1.1 tests | Low | Transitional | No |
 | D5 | Coverage/process gaps | Low | Open | No, but noted in the release checklist |
 
 D3 from the 1.1731 inventory (six incomplete `Main` demonstrations) is
 **closed**: Draft 1.1732 adds the missing `return 0;` statements, and all 30
 whole programs now pass semantic analysis and code generation.
+
+D6 and D7 are additional compiler gaps found by spot-checking normative
+fragment examples; they were not covered by the whole-program example audits.
 
 ---
 
@@ -93,6 +98,110 @@ the language standard to accommodate the current implementation.
 
 ---
 
+## D6 — Array extension target bindings lose their declared cardinal width
+
+**Classification.** Compiler implementation deviation; the language standard
+needs no change.
+
+**Rule.** `local-spec/Draft 1.1732.md:3494-3503` defines `ArrayTarget` and
+requires target-binding names to be compile-time cardinal constants; the
+example at §3.9.3 (`extension for [length: cardinal(4)] T`, a `get` returning
+`length` as `cardinal(4)`) demonstrates that the declared binding type is the
+type of the bound name.
+
+**Behavior.** The array-extension template records the binding's type
+(`src/sema/check.rs:918-940`) but instantiation stores only the numeric length
+(`src/sema/check.rs:13420-13443`) and declares the name as a constant value
+without its type (`src/sema/check.rs:1414-1419`). Name resolution therefore
+defaults the value to the platform `cardinal` width (`cardinal(8)`).
+
+**Reproduction.**
+
+```novasharp
+extension for [length: cardinal(4)] T
+{
+    public fixed Length: (&this: [length] T) cardinal(4)
+    {
+        return length;
+    }
+}
+
+fixed Main: () integer(4)
+{
+    local values: [4] integer(4) = { 1, 2, 3, 4 };
+    return values.Length() as integer(4);
+}
+```
+
+Current diagnostic:
+
+```text
+error: expected 'cardinal(4)', found 'cardinal(8)'
+```
+
+The correctly typed result should return 4. The regression is kept ignored in
+`tests/known_deviations_1173.rs`
+(`array_extension_binding_keeps_its_declared_cardinal_type`).
+
+**Fix direction.** Preserve the resolved binding type alongside the length in
+the array-extension template/instantiation and resolve the binding name with
+that type.
+
+---
+
+## D7 — Extension function constants reject lambda initializers
+
+**Classification.** Compiler implementation deviation; the language standard
+needs no change.
+
+**Rule.** `local-spec/Draft 1.1732.md:1026-1069` defines function literals and
+their captures; the §2.6.12 examples initialize `fixed` function constants
+with `= (params) Ret => Block`, including inside extension blocks (e.g. the
+`Calculator.CreateGetter` example). `§3.9.3` permits extension function
+constants as methods or `static fixed` constants.
+
+**Behavior.** Top-level function constants accept lambda initializers, but the
+extension path in `src/sema/check.rs:1180-1190` only accepts a `Block` and
+reports `function values in extensions are not implemented yet` for the
+expression form.
+
+**Reproduction.**
+
+```novasharp
+class C
+{
+    public X: integer(4);
+
+    extension
+    {
+        public fixed Get: (&this: C) integer(4) =
+            (&this: C) integer(4) => { return this.X; };
+    }
+}
+
+fixed Main: () integer(4)
+{
+    local c: C = C();
+    c.X = 5;
+    return c.Get();
+}
+```
+
+Current error:
+
+```text
+error: function values in extensions are not implemented yet
+```
+
+The correct result is 5. Kept ignored in `tests/known_deviations_1173.rs`
+(`extension_function_constant_accepts_a_lambda_initializer`).
+
+**Fix direction.** Desugar an extension function constant's lambda initializer
+the same way as the top-level function-constant path, or accept the
+expression and create a method/constant implementation from its literal.
+
+---
+
 ## D2 — One draft example block is not a valid program
 
 This is a defect in the draft, not compiler acceptance. It is the only
@@ -155,7 +264,9 @@ Do not merge `support/local-temp-version` into `main` until:
 
 1. D1 is fixed in the compiler or an explicit exception is approved
    (decimal128 correctness). The language standard is not modified for D1.
-2. D2 is re-checked against the released draft.
-3. All gates plus the three `tests/spec_1173.rs` audits pass on the released
+2. D6 is fixed (array-target binding type) or an exception is approved.
+3. D7 is fixed (extension lambda initializers) or an exception is approved.
+4. D2 is re-checked against the released draft.
+5. All gates plus the three `tests/spec_1173.rs` audits pass on the released
    text, with the D2 whitelist updated and documented in
    `docs/1173-CONFORMANCE.md`.

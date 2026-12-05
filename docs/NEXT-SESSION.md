@@ -5,8 +5,8 @@
 - Branch `support/local-temp-version`; see `git log -1` for the latest commit.
 - Authoritative draft: `local-spec/Draft 1.1732.md` (git-ignored).
 - **Do not merge to `main` until Draft 1.1732 is officially released.**
-- Gates: fmt, clippy, `cargo test` — **491 tests green**, 4 ignored
-  (3 Beta 1.1 spec tests + 1 float→decimal deviation regression).
+- Gates: fmt, clippy, `cargo test` — **491 tests green**, 6 ignored
+  (3 Beta 1.1 spec tests + D1/D6/D7 known-deviation regressions).
 - `tests/spec_1173.rs`: 103 example blocks; 102 accepted (1 draft defect:
   1253 has an extra `}`); 30/30 whole programs pass semantics; 30/30 build.
 - 1.1732 changes implemented: fixed fields (`fixed` in class/structure
@@ -26,7 +26,12 @@
    must stay in the compiler; do not modify the draft for it.
    Decimal literals already encode directly as BID constants up to 34 digits.
    Ignored regression: `tests/known_deviations_1173.rs`.
-2. **D2 draft defect at 1253.** Re-check the `class counter` example when the
+2. **D6 array extension target bindings.** Preserve the declared binding
+   type (e.g. `length: cardinal(4)`) instead of the platform `cardinal(8)`
+   width. Ignored regression in `tests/known_deviations_1173.rs`.
+3. **D7 extension lambda initializers.** Accept `= (params) Ret => Block` for
+   function constants declared in extensions.
+4. **D2 draft defect at 1253.** Re-check the `class counter` example when the
    draft is released; the line may move.
 3. Optional: per-clause adversarial matrix; current adversarial tests live in
    `tests/adversarial_1173.rs` and the CLI/e2e suites.

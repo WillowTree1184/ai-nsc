@@ -1,23 +1,23 @@
-# Official LanguageSpecification update — 8269d7e review
+# Official LanguageSpecification update — 43e58c1 review
 
 Pulled `docs/LanguageSpecification` from
 `NovaSharpCommunity/LanguageSpecification` (`developing`):
 
 ```text
-175f034 -> 8269d7e
+175f034 -> 43e58c1
 docs/specification/zh-cn.md: +2599 / -2037
 ```
 
-## Version header inconsistency
+## Version header
 
-The commit message says **Beta 1.1**, but the updated file title is
-**NovaSharp Beta 1.0**. The remote `beta-1.0` branch is an older snapshot with
-the same title. Confirm which version label is authoritative before changing
-the compiler baseline.
+The first submission (`8269d7e`) was force-updated to `43e58c1`; the only
+change between them is the file title, corrected from **Beta 1.0** to
+**Beta 1.1**. This now matches the commit message and settles the version
+label: the new baseline is **NovaSharp Beta 1.1**.
 
 ## Example count
 
-The official file now contains **106** `novasharp` blocks (local Draft 1.1732
+The official file contains **106** `novasharp` blocks (local Draft 1.1732
 had 103). A `check` smoke test of all 106 finds 20 failures; several are
 fragments/top-level-only examples, but the following are real compatibility
 gaps with the current compiler:

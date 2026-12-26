@@ -958,12 +958,12 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         // Static instances for the Built-In Library exception classes so that
         // runtime exception sources can throw them (§15.2).
         const BUILTIN_EXCEPTIONS: [&str; 6] = [
-            "Exception",
-            "NotImplementedException",
-            "DivideByZeroException",
-            "OutOfRangeException",
-            "AllocateFailedException",
-            "DeallocateFailedException",
+            "Error",
+            "NotImplementedError",
+            "DivideByZeroError",
+            "OutOfRangeError",
+            "AllocateFailedError",
+            "DeallocateFailedError",
         ];
         for (index, definition) in self.sema.type_defs.iter().enumerate() {
             if !BUILTIN_EXCEPTIONS.contains(&definition.qualified_name.as_str()) {
@@ -973,7 +973,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             let global =
                 self.module
                     .add_global(instance_type, None, &format!("nsc.exception.{index}"));
-            // InnerException defaults to Optional.Null (tag 1) rather than the
+            // InnerError defaults to Optional.Null (tag 1) rather than the
             // zero-initialized Optional.Value(null) (§15.2).
             let pointer_type = self.context.ptr_type(AddressSpace::default());
             let initializer = match definition.fields.first() {
@@ -6545,7 +6545,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                             .build_conditional_branch(in_bounds, ok_block, fail_block)
                             .map_err(|error| format!("cannot check bounds: {error}"))?;
                         self.builder.position_at_end(fail_block);
-                        self.gen_runtime_throw("OutOfRangeException")?;
+                        self.gen_runtime_throw("OutOfRangeError")?;
                         if !self.builder_terminated() {
                             self.builder
                                 .build_unreachable()
@@ -6614,7 +6614,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                             .build_conditional_branch(in_bounds, ok_block, fail_block)
                             .map_err(|error| format!("cannot check bounds: {error}"))?;
                         self.builder.position_at_end(fail_block);
-                        self.gen_runtime_throw("OutOfRangeException")?;
+                        self.gen_runtime_throw("OutOfRangeError")?;
                         if !self.builder_terminated() {
                             self.builder
                                 .build_unreachable()
@@ -7756,7 +7756,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         }
         let _ = fields;
         if method.is_none() {
-            // Built-in exceptions default InnerException to Optional.Null and
+            // Built-in exceptions default InnerError to Optional.Null and
             // accept an explicit inner exception at construction (§15.2).
             if crate::sema::BUILTIN_EXCEPTION_NAMES
                 .contains(&self.sema.type_defs[index as usize].name.as_str())
@@ -7764,12 +7764,12 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             {
                 let pointer = self
                     .struct_field_pointer(storage, type_id, 0)?
-                    .ok_or_else(|| "missing InnerException field".to_string())?;
+                    .ok_or_else(|| "missing InnerError field".to_string())?;
                 match self.sema.call_arguments.get(&node).cloned() {
                     Some(mapped) if !mapped.is_empty() => {
                         let value = self.gen_coerced_expr(mapped[0])?;
                         self.builder.build_store(pointer, value).map_err(|error| {
-                            format!("cannot initialize InnerException: {error}")
+                            format!("cannot initialize InnerError: {error}")
                         })?;
                     }
                     _ => {
@@ -7781,7 +7781,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                         self.builder
                             .build_store(pointer, self.context.i8_type().const_int(1, false))
                             .map_err(|error| {
-                                format!("cannot initialize InnerException: {error}")
+                                format!("cannot initialize InnerError: {error}")
                             })?;
                     }
                 }
@@ -9832,7 +9832,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             .build_conditional_branch(is_zero, trap_block, continue_block)
             .map_err(|error| format!("cannot branch: {error}"))?;
         self.builder.position_at_end(trap_block);
-        self.gen_runtime_throw("DivideByZeroException")?;
+        self.gen_runtime_throw("DivideByZeroError")?;
         if !self.builder_terminated() {
             self.builder
                 .build_unreachable()

@@ -1262,17 +1262,17 @@ impl<'a> Sema<'a> {
                 .clone()
                 .unwrap_or_else(|| format!("argument{index}"));
             let nolaa_mode = parameter.attributes.iter().find_map(|attribute| {
-                if attribute.name != "NOLAA" {
+                if attribute.name != "Nolaa" {
                     return None;
                 }
                 let Some(mode) = attribute.arguments.first() else {
-                    self.error(attribute.span, "NOLAA attribute requires a mode");
+                    self.error(attribute.span, "Nolaa attribute requires a mode");
                     return None;
                 };
                 let NodeKind::MemberAccess(access) = self.node_kind(*mode) else {
                     self.error(
                         self.span_of(*mode),
-                        "NOLAA mode must name a NOLAAMode member",
+                        "Nolaa mode must name a NolaaMode member",
                     );
                     return None;
                 };
@@ -1283,7 +1283,7 @@ impl<'a> Sema<'a> {
                 ) {
                     self.error(
                         self.span_of(*mode),
-                        format!("NOLAA mode '{mode_name}' is not allowed on a parameter"),
+                        format!("Nolaa mode '{mode_name}' is not allowed on a parameter"),
                     );
                 }
                 if mode_name == "Bind" {
@@ -1302,14 +1302,14 @@ impl<'a> Sema<'a> {
                     if !target_exists {
                         self.error(
                             attribute.span,
-                            "NOLAA Bind target must name another parameter",
+                            "Nolaa Bind target must name another parameter",
                         );
                     }
                 }
                 Some(mode_name)
             });
             let nolaa_target = parameter.attributes.iter().find_map(|attribute| {
-                if attribute.name != "NOLAA" {
+                if attribute.name != "Nolaa" {
                     return None;
                 }
                 let argument = attribute.arguments.get(1)?;
@@ -2294,23 +2294,94 @@ impl<'a> Sema<'a> {
                 return_type,
                 ..
             } => {
-                let parameters = match &declaration.head {
-                    OperatorHead::Shorthand { parameters, .. } => parameters.clone(),
-                    _ => Vec::new(),
+                let (arguments, return_ty) = match &declaration.head {
+                    OperatorHead::Shorthand { parameters, .. } => {
+                        let Some(arguments) = self.resolve_operator_parameters(parameters) else {
+                            return;
+                        };
+                        let Some(return_ty) = return_type.and_then(|ty| self.resolve_type(ty))
+                        else {
+                            self.error(
+                                self.span_of(node),
+                                "an operator requires an explicit return type",
+                            );
+                            return;
+                        };
+                        (arguments, return_ty)
+                    }
+                    OperatorHead::Notation { return_type, .. } => {
+                        // Beta 1.1 notation form:
+                        // `operate +: (left: T, right: T) T` carries the
+                        // whole function type after the colon. Use the AST
+                        // function type so parameter names are preserved.
+                        let Some(type_node) = return_type else {
+                            self.error(
+                                self.span_of(node),
+                                "an operator requires an explicit function type",
+                            );
+                            return;
+                        };
+                        if let NodeKind::FunctionType(function) =
+                            self.node_kind(*type_node).clone()
+                        {
+                            let Some(arguments) =
+                                self.resolve_operator_parameters(&function.parameters)
+                            else {
+                                return;
+                            };
+                            let Some(return_ty) =
+                                function.return_type.and_then(|ty| self.resolve_type(ty))
+                            else {
+                                self.error(self.span_of(node), "an operator requires a return type");
+                                return;
+                            };
+                            (arguments, return_ty)
+                        } else {
+                            let Some(function_type) = self.resolve_type(*type_node) else {
+                                self.error(
+                                    self.span_of(node),
+                                    "an operator requires an explicit function type",
+                                );
+                                return;
+                            };
+                            let Type::Function {
+                                parameters,
+                                contracts,
+                                return_type: function_return,
+                                ..
+                            } = self.types_of(function_type).clone()
+                            else {
+                                self.error(
+                                    self.span_of(node),
+                                    "an operator notation requires a function type",
+                                );
+                                return;
+                            };
+                            let arguments = parameters
+                                .iter()
+                                .enumerate()
+                                .map(|(index, ty)| ParameterInfo {
+                                    nolaa_mode: None,
+                                    nolaa_target: None,
+                                    name: format!("argument{index}"),
+                                    ty: *ty,
+                                    by_ref: contracts.get(index).is_some_and(|(_, by_ref)| *by_ref),
+                                    default: None,
+                                    compile_time: contracts
+                                        .get(index)
+                                        .is_some_and(|(compile_time, _)| *compile_time),
+                                })
+                                .collect::<Vec<_>>();
+                            let Some(return_ty) = function_return else {
+                                self.error(self.span_of(node), "an operator requires a return type");
+                                return;
+                            };
+                            (arguments, return_ty)
+                        }
+                    }
+                    _ => unreachable!(),
                 };
-                let Some(kind) = self.operator_kind(symbol, parameters.len()) else {
-                    return;
-                };
-                let Some(arguments) = self.resolve_operator_parameters(&parameters) else {
-                    return;
-                };
-                let (Some(return_ty), true) =
-                    (return_type.and_then(|ty| self.resolve_type(ty)), true)
-                else {
-                    self.error(
-                        self.span_of(node),
-                        "an operator requires an explicit return type",
-                    );
+                let Some(kind) = self.operator_kind(symbol, arguments.len()) else {
                     return;
                 };
                 let body = self.operator_body(&declaration.body, is_interface);
@@ -4118,17 +4189,17 @@ impl<'a> Sema<'a> {
                 .clone()
                 .unwrap_or_else(|| format!("argument{index}"));
             let nolaa_mode = parameter.attributes.iter().find_map(|attribute| {
-                if attribute.name != "NOLAA" {
+                if attribute.name != "Nolaa" {
                     return None;
                 }
                 let Some(mode) = attribute.arguments.first() else {
-                    self.error(attribute.span, "NOLAA attribute requires a mode");
+                    self.error(attribute.span, "Nolaa attribute requires a mode");
                     return None;
                 };
                 let NodeKind::MemberAccess(access) = self.node_kind(*mode) else {
                     self.error(
                         self.span_of(*mode),
-                        "NOLAA mode must name a NOLAAMode member",
+                        "Nolaa mode must name a NolaaMode member",
                     );
                     return None;
                 };
@@ -4139,7 +4210,7 @@ impl<'a> Sema<'a> {
                 ) {
                     self.error(
                         self.span_of(*mode),
-                        format!("NOLAA mode '{mode_name}' is not allowed on a parameter"),
+                        format!("Nolaa mode '{mode_name}' is not allowed on a parameter"),
                     );
                 }
                 if mode_name == "Bind" {
@@ -4158,14 +4229,14 @@ impl<'a> Sema<'a> {
                     if !target_exists {
                         self.error(
                             attribute.span,
-                            "NOLAA Bind target must name another parameter",
+                            "Nolaa Bind target must name another parameter",
                         );
                     }
                 }
                 Some(mode_name)
             });
             let nolaa_target = parameter.attributes.iter().find_map(|attribute| {
-                if attribute.name != "NOLAA" {
+                if attribute.name != "Nolaa" {
                     return None;
                 }
                 let argument = attribute.arguments.get(1)?;
@@ -7117,17 +7188,17 @@ impl<'a> Sema<'a> {
         let previous_no_demand = self.statement_no_demand;
         let mut no_demand = false;
         for attribute in attributes {
-            if attribute.name != "NOLAA" {
+            if attribute.name != "Nolaa" {
                 continue;
             }
             let Some(mode) = attribute.arguments.first() else {
-                self.error(attribute.span, "NOLAA attribute requires a mode");
+                self.error(attribute.span, "Nolaa attribute requires a mode");
                 continue;
             };
             let NodeKind::MemberAccess(access) = self.node_kind(*mode) else {
                 self.error(
                     self.span_of(*mode),
-                    "NOLAA mode must name a NOLAAMode member",
+                    "Nolaa mode must name a NolaaMode member",
                 );
                 continue;
             };
@@ -7136,7 +7207,7 @@ impl<'a> Sema<'a> {
             } else {
                 self.error(
                     self.span_of(*mode),
-                    format!("NOLAA mode '{}' is not allowed on a statement", access.name),
+                    format!("Nolaa mode '{}' is not allowed on a statement", access.name),
                 );
             }
         }
@@ -8240,7 +8311,7 @@ impl<'a> Sema<'a> {
 
     /// Records that a heap allocation may escape the function through `node`
     /// (§12.2), suppressing the never-disposed warning.
-    /// NOLAA modes of the linkable overload matching `arguments` (§5.8).
+    /// Nolaa modes of the linkable overload matching `arguments` (§5.8).
     fn linkable_parameter_modes(
         &mut self,
         callee: NodeId,
@@ -8599,18 +8670,18 @@ impl<'a> Sema<'a> {
         }
     }
 
-    /// Applies `[NOLAA(...)]` on a heap definition (Draft 1.173 §5.6/§12.1).
+    /// Applies `[Nolaa(...)]` on a heap definition (Draft 1.173 §5.6/§12.1).
     fn apply_nolaa_attribute(&mut self, _node: NodeId, declaration: &HeapDecl, local: LocalId) {
         let attributes: Vec<crate::ast::Attribute> = declaration
             .modifiers
             .attributes
             .iter()
-            .filter(|attribute| attribute.name == "NOLAA")
+            .filter(|attribute| attribute.name == "Nolaa")
             .cloned()
             .collect();
         for attribute in attributes {
             let Some(mode_argument) = attribute.arguments.first().copied() else {
-                self.error(attribute.span, "NOLAA attribute requires a mode");
+                self.error(attribute.span, "Nolaa attribute requires a mode");
                 return;
             };
             let mode = match self.node_kind(mode_argument) {
@@ -8622,7 +8693,7 @@ impl<'a> Sema<'a> {
                 _ => {
                     self.error(
                         self.span_of(mode_argument),
-                        "NOLAA mode must be Abandon, Bind, NoDemand, Borrow or Retain",
+                        "Nolaa mode must be Abandon, Bind, NoDemand, Borrow or Retain",
                     );
                     return;
                 }
@@ -8632,20 +8703,20 @@ impl<'a> Sema<'a> {
                 _ => {
                     self.error(
                         self.span_of(mode_argument),
-                        format!("NOLAA mode '{mode}' is not allowed on a heap definition"),
+                        format!("Nolaa mode '{mode}' is not allowed on a heap definition"),
                     );
                     return;
                 }
             }
             if mode == "Bind" {
                 let Some(target_node) = attribute.arguments.get(1).copied() else {
-                    self.error(attribute.span, "NOLAA Bind requires a target");
+                    self.error(attribute.span, "Nolaa Bind requires a target");
                     return;
                 };
                 let NodeKind::Name(target_name) = self.node_kind(target_node) else {
                     self.error(
                         self.span_of(target_node),
-                        "NOLAA Bind target must be a heap object",
+                        "Nolaa Bind target must be a heap object",
                     );
                     return;
                 };
@@ -8653,14 +8724,14 @@ impl<'a> Sema<'a> {
                 else {
                     self.error(
                         self.span_of(target_node),
-                        "NOLAA Bind target must be a heap object",
+                        "Nolaa Bind target must be a heap object",
                     );
                     return;
                 };
                 if !self.heap_unit_locals.contains_key(&target_local) {
                     self.error(
                         self.span_of(target_node),
-                        "NOLAA Bind target must be a heap object",
+                        "Nolaa Bind target must be a heap object",
                     );
                     return;
                 }
@@ -13857,7 +13928,7 @@ impl<'a> Sema<'a> {
                 return Some(type_id);
             }
             // The Built-In Library exception classes declare
-            // `Construct(this, innerException: Optional<Exception> = Null)` (§15.2).
+            // `Construct(this, innerError: Optional<Error> = Null)` (§15.2).
             let class_name = self.result.type_defs[index as usize].name.clone();
             let field_type = self.result.type_defs[index as usize]
                 .fields
@@ -13868,13 +13939,13 @@ impl<'a> Sema<'a> {
                     if arguments.len() != 1 {
                         self.error(
                             self.span_of(node),
-                            "this exception constructor takes one InnerException argument",
+                            "this exception constructor takes one InnerError argument",
                         );
                         return None;
                     }
                     let argument = &arguments[0];
                     if let Some(name) = &argument.name {
-                        if name != "innerException" {
+                        if name != "innerError" {
                             self.error(argument.span, "unknown parameter name");
                             return None;
                         }

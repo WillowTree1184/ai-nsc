@@ -343,9 +343,9 @@ pub struct ParameterInfo {
     pub default: Option<NodeId>,
     /// Whether the argument must be a compile-time constant (§11.5).
     pub compile_time: bool,
-    /// NOLAA mode attribute on a linkable parameter (Draft 1.173 §5.8).
+    /// Nolaa mode attribute on a linkable parameter (Draft 1.173 §5.8).
     pub nolaa_mode: Option<String>,
-    /// NOLAA Bind target parameter (Draft 1.173 §5.8).
+    /// Nolaa Bind target parameter (Draft 1.173 §5.8).
     pub nolaa_target: Option<String>,
 }
 
@@ -543,10 +543,10 @@ pub struct AccessorInfo {
 
 /// Names of the Built-In Library exception classes (§15.2).
 pub(crate) const BUILTIN_EXCEPTION_NAMES: [&str; 4] = [
-    "Exception",
-    "NotImplementedException",
-    "DivideByZeroException",
-    "OutOfRangeException",
+    "Error",
+    "NotImplementedError",
+    "DivideByZeroError",
+    "OutOfRangeError",
 ];
 
 /// Iterator-based `for` iteration (§5.6).
@@ -1673,7 +1673,7 @@ pub(crate) struct Sema<'a> {
     pub(crate) pending_assume_no_demand: Option<LocalId>,
     /// `NOLAA.AssumeNoDemandNext` target active for the statement being checked.
     pub(crate) active_assume_no_demand: Option<LocalId>,
-    /// `[NOLAA(NoDemand)]` active on the statement being checked.
+    /// `[Nolaa(NoDemand)]` active on the statement being checked.
     pub(crate) statement_no_demand: bool,
     /// Enclosing code blocks (innermost last), for NOLAA jump safe points.
     pub(crate) block_stack: Vec<NodeId>,
@@ -2605,7 +2605,7 @@ impl<'a> Sema<'a> {
     }
 
     /// Declares the Built-In Library exception class hierarchy (§15.2):
-    /// `Exception` and the runtime exception subclasses.
+    /// `Error` and the runtime exception subclasses.
     fn declare_builtin_exceptions(&mut self) {
         // Built-In Library roots (§15.2): the Object class and the two built-in
         // enumerations.
@@ -2678,10 +2678,10 @@ impl<'a> Sema<'a> {
             );
         }
         const NAMES: [&str; 4] = [
-            "Exception",
-            "NotImplementedException",
-            "DivideByZeroException",
-            "OutOfRangeException",
+            "Error",
+            "NotImplementedError",
+            "DivideByZeroError",
+            "OutOfRangeError",
         ];
         for name in NAMES {
             let index = self.result.type_defs.len() as TypeDefId;
@@ -2735,7 +2735,7 @@ impl<'a> Sema<'a> {
             let type_id = self.result.types.intern(Type::Named(index));
             self.declare(name.to_string(), Symbol::Type(type_id), Span::default());
         }
-        let exception = self.lookup("Exception").cloned();
+        let exception = self.lookup("Error").cloned();
         if let Some(Symbol::Type(exception)) = exception {
             if let Type::Named(index) = self.result.types.get(exception) {
                 self.result.type_defs[*index as usize].base = Some(object);
@@ -2747,7 +2747,7 @@ impl<'a> Sema<'a> {
                     }
                 }
             }
-            // Exception.InnerException: Optional<Exception> (§15.2), inherited by
+            // Error.InnerError: Optional<Error> (§15.2), inherited by
             // every built-in exception class (fields are flattened per class).
             let optional_exception = self
                 .lookup("Optional")
@@ -2773,7 +2773,7 @@ impl<'a> Sema<'a> {
                     let pointer_size = self.builtin_pointer_size();
                     let definition = &mut self.result.type_defs[*index as usize];
                     definition.fields = vec![FieldInfo {
-                        name: "InnerException".to_string(),
+                        name: "InnerError".to_string(),
                         ty: optional_exception,
                         offset: 3 * pointer_size,
                         accessibility: crate::ast::Accessibility::Public,
@@ -4490,7 +4490,7 @@ impl<'a> Sema<'a> {
                             self.is_assignable(object.ty, catch_type)
                         } else {
                             syntactic_name.as_deref() == Some(thrown.name.as_str())
-                                || syntactic_name.as_deref() == Some("Exception")
+                                || syntactic_name.as_deref() == Some("Error")
                         }
                     });
                 if !matches {

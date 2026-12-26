@@ -1007,7 +1007,7 @@ fixed Main: () integer(4)
         result = 10 / zero;
         result = 1;
     }
-    catch error: DivideByZeroException
+    catch error: DivideByZeroError
     {
         result = 42;
     }
@@ -1031,7 +1031,7 @@ fixed Main: () integer(4)
     {
         result = values[position];
     }
-    catch error: OutOfRangeException
+    catch error: OutOfRangeError
     {
         result = 7;
     }
@@ -1051,7 +1051,7 @@ fixed Main: () integer(4)
     {
         result = 1 / zero;
     }
-    catch error: Exception
+    catch error: Error
     {
         result = 9;
     }
@@ -1550,7 +1550,7 @@ fixed Main: () integer(4)
             local value: integer(4) = 6;
             throw value;
         }
-        catch divided: DivideByZeroException
+        catch divided: DivideByZeroError
         {
             result = 1;
         }
@@ -2262,17 +2262,17 @@ fixed Main: () integer(4)
     assert_eq!(run_program(throw_source), 111);
 
     let return_source = "\
-fixed Scale: (result: Result<integer(4); Exception>) Result<integer(4); Exception>
+fixed Scale: (result: Result<integer(4); Error>) Result<integer(4); Error>
 {
     local value: integer(4) = result ?? return;
-    return Result<integer(4); Exception>.Value(value * 10);
+    return Result<integer(4); Error>.Value(value * 10);
 }
 
 fixed Main: () integer(4)
 {
-    local ok: Result<integer(4); Exception> = Result<integer(4); Exception>.Value(5);
-    local bad: Result<integer(4); Exception> = Result<integer(4); Exception>.Alternative(Exception());
-    local scaled: Result<integer(4); Exception> = Scale(ok);
+    local ok: Result<integer(4); Error> = Result<integer(4); Error>.Value(5);
+    local bad: Result<integer(4); Error> = Result<integer(4); Error>.Alternative(Error());
+    local scaled: Result<integer(4); Error> = Scale(ok);
     local a: integer(4) = scaled ?? 0;
     local b: integer(4) = Scale(bad) ?? -1;
     return a - b;
@@ -2560,32 +2560,32 @@ fn builtin_exceptions_expose_inner_exception() {
 fixed Main: () integer(4)
 {
     local score: integer(4) = 0;
-    local inner: Exception = Exception(Optional<Exception>.Null);
-    local outer: Exception = Exception();
+    local inner: Error = Error(Optional<Error>.Null);
+    local outer: Error = Error();
     trap
     {
         throw inner;
     }
-    catch error: Exception
+    catch error: Error
     {
-        if (error.InnerException is Optional<Exception>.Null) { score += 1; }
+        if (error.InnerError is Optional<Error>.Null) { score += 1; }
     }
     trap
     {
         throw outer;
     }
-    catch error: Exception
+    catch error: Error
     {
-        if (error.InnerException is Optional<Exception>.Null) { score += 2; }
+        if (error.InnerError is Optional<Error>.Null) { score += 2; }
     }
     trap
     {
         local zero: integer(4) = 0;
         local bad: integer(4) = 5 / zero;
     }
-    catch error: DivideByZeroException
+    catch error: DivideByZeroError
     {
-        if (error.InnerException is Optional<Exception>.Null) { score += 4; }
+        if (error.InnerError is Optional<Error>.Null) { score += 4; }
     }
     return score;
 }";
@@ -3034,7 +3034,7 @@ fixed Probe: (count: integer(4)) integer(4)
         local out: integer(4) = values[count];
         return out;
     }
-    catch error: OutOfRangeException
+    catch error: OutOfRangeError
     {
         return 1;
     }
@@ -5534,7 +5534,7 @@ fixed Main: () integer(4)
 #[test]
 fn compile_time_trap_throw_and_finally_execute() {
     let source = "\
-#{ trap { throw Exception(); } catch error: Exception { local caught: integer(4) = 4; } finally { local done: integer(4) = 2; } }
+#{ trap { throw Error(); } catch error: Error { local caught: integer(4) = 4; } finally { local done: integer(4) = 2; } }
 
 fixed Main: () integer(4)
 {
@@ -5744,7 +5744,7 @@ fixed Main: () integer(4){ return Value; }";
 #[test]
 fn compile_time_thrown_objects_bind_and_match_exception_hierarchy() {
     let source = "\
-class MyException: Exception
+class MyError: Error
 {
     public Code: integer(4);
 }
@@ -5753,9 +5753,9 @@ class MyException: Exception
     local result: integer(4) = 0;
     trap
     {
-        throw MyException();
+        throw MyError();
     }
-    catch error: Exception
+    catch error: Error
     {
         result = error.Code + 7;
     }
@@ -5771,14 +5771,14 @@ fixed Main: () integer(4)
 #[test]
 fn coalescing_throw_supports_explicit_exception_on_empty_optional() {
     let source = "\
-class MyException: Exception { }
+class MyError: Error { }
 
 fixed Main: () integer(4)
 {
     local maybe: Optional<integer(4)> = Optional<integer(4)>.Null;
     trap
     {
-        local value = maybe ?? throw MyException();
+        local value = maybe ?? throw MyError();
     }
     catch wildcard { return 5; }
     return 0;

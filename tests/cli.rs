@@ -3973,7 +3973,7 @@ fn operand_assembly_emits_full_register_barriers_on_supported_architectures() {
 fn uncaught_compile_time_throw_is_diagnosed() {
     let stderr = check_source(
         "\
-#{ throw Exception(); }
+#{ throw Error(); }
 
 fixed Main: () integer(4)
 {
@@ -4256,7 +4256,7 @@ class Token
 
 fixed Main: () integer(4)
 {
-    [NOLAA(NOLAAMode.Abandon)]
+    [Nolaa(NolaaMode.Abandon)]
     heap token: Token = Token();
     return 0;
 }",
@@ -4274,7 +4274,7 @@ class Token
 
 fixed Main: () integer(4)
 {
-    [NOLAA(NOLAAMode.Retain)]
+    [Nolaa(NolaaMode.Retain)]
     heap token: Token = Token();
     return 0;
 }",
@@ -4293,9 +4293,9 @@ fixed Main: () integer(4)
 {
     trap
     {
-        throw DivideByZeroException();
+        throw DivideByZeroError();
     }
-    catch error: AllocateFailedException
+    catch error: AllocateFailedError
     {
         return 1;
     }
@@ -4303,7 +4303,7 @@ fixed Main: () integer(4)
 }",
     );
     assert!(
-        stderr.contains("unknown name 'AllocateFailedException'"),
+        stderr.contains("unknown name 'AllocateFailedError'"),
         "{stderr}"
     );
 }
@@ -4312,7 +4312,7 @@ fixed Main: () integer(4)
 fn linkable_parameter_accepts_nolaa_nodemand() {
     let stderr = check_source_ok(
         "\
-linkable External: ([NOLAA(NOLAAMode.NoDemand)] value: integer(4));
+linkable External: ([Nolaa(NolaaMode.NoDemand)] value: integer(4));
 
 fixed Main: () integer(4)
 {
@@ -4327,7 +4327,7 @@ fixed Main: () integer(4)
 fn linkable_parameter_rejects_nolaa_abandon() {
     let stderr = check_source(
         "\
-linkable External: ([NOLAA(NOLAAMode.Abandon)] value: integer(4));
+linkable External: ([Nolaa(NolaaMode.Abandon)] value: integer(4));
 
 fixed Main: () integer(4) { return 0; }",
     );
@@ -4346,7 +4346,7 @@ class Token
 fixed Main: () integer(4)
 {
     heap token: Token = Token();
-    [NOLAA(NOLAAMode.NoDemand)]
+    [Nolaa(NolaaMode.NoDemand)]
     token.Value = 1;
     return token.Value;
 }",
@@ -4366,7 +4366,7 @@ class Token
 fixed Main: () integer(4)
 {
     heap token: Token = Token();
-    [NOLAA(NOLAAMode.Retain)]
+    [Nolaa(NolaaMode.Retain)]
     token.Value = 1;
     return token.Value;
 }",
@@ -4382,7 +4382,7 @@ class Token
 {
 }
 
-linkable External: ([NOLAA(NOLAAMode.Bind, target)] value: Token, target: Token);
+linkable External: ([Nolaa(NolaaMode.Bind, target)] value: Token, target: Token);
 
 fixed Main: () integer(4)
 {
@@ -4398,7 +4398,7 @@ fixed Main: () integer(4)
 fn linkable_parameter_bind_target_must_exist() {
     let stderr = check_source(
         "\
-linkable External: ([NOLAA(NOLAAMode.Bind, missing)] value: &);
+linkable External: ([Nolaa(NolaaMode.Bind, missing)] value: &);
 
 fixed Main: () integer(4) { return 0; }",
     );

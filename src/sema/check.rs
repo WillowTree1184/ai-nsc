@@ -637,10 +637,10 @@ impl<'a> Sema<'a> {
                             format!("duplicate field '{}'", field.name),
                         );
                     }
-                    if ty == type_id {
+                    if ty == type_id && !is_class {
                         self.error(
                             self.span_of(*member),
-                            "a field type must not be its declaring type (§3.9.1)",
+                            "a value-type field must not be its declaring type (§3.9.1)",
                         );
                     }
                     let field_scoped = self.resolve_scoped_targets(
@@ -2530,6 +2530,10 @@ impl<'a> Sema<'a> {
             ">" => OperatorKind::Greater,
             "<" => OperatorKind::Less,
             "??" => OperatorKind::Coalesce,
+            "&" => OperatorKind::BitwiseAnd,
+            "|" => OperatorKind::BitwiseOr,
+            "^" => OperatorKind::BitwiseXor,
+            "~" => OperatorKind::BitwiseNot,
             "!=" | "<=" | ">=" => {
                 self.error(
                     self.span_of(NodeId::default()),
@@ -2554,12 +2558,22 @@ impl<'a> Sema<'a> {
         }
         if !matches!(
             kind,
-            OperatorKind::Negate | OperatorKind::Coalesce | OperatorKind::Conversion
+            OperatorKind::Negate
+                | OperatorKind::Coalesce
+                | OperatorKind::Conversion
+                | OperatorKind::BitwiseNot
         ) && parameter_count != 2
         {
             self.error(
                 self.span_of(NodeId::default()),
                 "binary operators take exactly two parameters",
+            );
+            return None;
+        }
+        if kind == OperatorKind::BitwiseNot && parameter_count != 1 {
+            self.error(
+                self.span_of(NodeId::default()),
+                "unary '~' takes exactly one parameter",
             );
             return None;
         }
@@ -6403,6 +6417,14 @@ impl<'a> Sema<'a> {
                 let Some(initializer) = initializer else {
                     continue;
                 };
+                if field.fixed_field
+                    && matches!(self.node_kind(*initializer), NodeKind::UninitializedLiteral)
+                {
+                    self.error(
+                        self.span_of(*initializer),
+                        "a fixed field must not be initialized with 'uninitialized' (§2.6.13/§3.9.1)",
+                    );
+                }
                 self.initializer_depth += 1;
                 let inferred = self.check_expr(*initializer, Some(field.ty));
                 self.initializer_depth -= 1;
@@ -9853,14 +9875,11 @@ impl<'a> Sema<'a> {
                 Some(ty)
             }
             NodeKind::UninitializedLiteral => match expected {
-                Some(_) if self.in_constant_initializer => {
-                    self.error(
-                        self.span_of(node),
-                        "a constant must not be initialized with 'uninitialized' (§5.3)",
-                    );
-                    None
+                Some(ty)
+                    if self.initializer_depth > 0 || self.in_constant_initializer =>
+                {
+                    Some(ty)
                 }
-                Some(ty) if self.initializer_depth > 0 => Some(ty),
                 Some(_) => {
                     self.error(
                         self.span_of(node),
@@ -11392,10 +11411,20 @@ impl<'a> Sema<'a> {
             }
             UnaryOp::BitwiseNot => {
                 let ty = self.check_expr(unary.operand, expected)?;
-                if !self.is_integer(ty) {
+                if let Some(method) = self.find_operator(ty, ty, OperatorKind::BitwiseNot) {
+                    let span = self.span_of(node);
+                    let method = self.specialize_operator(method, &[unary.operand], span)?;
+                    self.result.resolutions[node as usize] = Some(Resolution::Operator { method });
+                    return self.result.functions[method as usize]
+                        .return_type
+                        .or(Some(ty));
+                }
+                if !self.is_integer(ty)
+                    && !matches!(self.type_of(ty), Type::Pointer { .. })
+                {
                     self.error(
                         self.span_of(node),
-                        "unary '^' requires an integer or cardinal operand",
+                        "unary '~' requires an integer, cardinal or pointer operand",
                     );
                     return None;
                 }
@@ -11480,6 +11509,9 @@ impl<'a> Sema<'a> {
             BinaryOp::Multiply => (OperatorKind::Multiply, None),
             BinaryOp::Divide => (OperatorKind::Divide, None),
             BinaryOp::Remainder => (OperatorKind::Remainder, None),
+            BinaryOp::BitwiseAnd => (OperatorKind::BitwiseAnd, None),
+            BinaryOp::BitwiseOr => (OperatorKind::BitwiseOr, None),
+            BinaryOp::BitwiseXor => (OperatorKind::BitwiseXor, None),
             BinaryOp::Equal => (OperatorKind::Equal, None),
             BinaryOp::Greater => (OperatorKind::Greater, None),
             BinaryOp::Less => (OperatorKind::Less, None),
@@ -11647,7 +11679,7 @@ impl<'a> Sema<'a> {
                     continue;
                 }
                 let parameters = &self.result.functions[operator.method as usize].parameters;
-                let expected = if matches!(kind, OperatorKind::Negate | OperatorKind::Coalesce) {
+                let expected = if matches!(kind, OperatorKind::Negate | OperatorKind::Coalesce | OperatorKind::BitwiseNot) {
                     1
                 } else {
                     2
@@ -11677,7 +11709,7 @@ impl<'a> Sema<'a> {
                     continue;
                 }
                 let parameters = &self.result.functions[operator.method as usize].parameters;
-                let expected = if matches!(kind, OperatorKind::Negate | OperatorKind::Coalesce) {
+                let expected = if matches!(kind, OperatorKind::Negate | OperatorKind::Coalesce | OperatorKind::BitwiseNot) {
                     1
                 } else {
                     2
@@ -12005,10 +12037,12 @@ impl<'a> Sema<'a> {
                 Some(TypeId::BOOLEAN)
             }
             BinaryOp::BitwiseAnd | BinaryOp::BitwiseOr | BinaryOp::BitwiseXor => {
-                if !self.is_integer(left_type) {
+                if !self.is_integer(left_type)
+                    && !matches!(self.type_of(left_type), Type::Pointer { .. })
+                {
                     self.error(
                         self.span_of(node),
-                        "bitwise operator requires integer or cardinal operands",
+                        "bitwise operator requires integer, cardinal or pointer operands",
                     );
                     return None;
                 }

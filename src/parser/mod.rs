@@ -1829,41 +1829,14 @@ impl<'a> Parser<'a> {
             }
         } else if let Some(symbol) = self.operator_symbol_text() {
             self.bump();
-            if self.at(TokenKind::LeftParen) {
-                self.bump();
-                let parameters = if self.at(TokenKind::RightParen) {
-                    Vec::new()
-                } else {
-                    let mut list = Vec::new();
-                    loop {
-                        list.push(self.parse_parameter());
-                        if !self.eat(TokenKind::Comma) {
-                            break;
-                        }
-                    }
-                    list
-                };
-                self.expect(TokenKind::RightParen, "')' in operator shorthand");
-                let return_type = if self.eat(TokenKind::Colon) {
-                    self.parse_type()
-                } else {
-                    None
-                };
-                OperatorHead::Shorthand {
-                    symbol,
-                    parameters,
-                    return_type,
-                }
+            let return_type = if self.eat(TokenKind::Colon) {
+                self.parse_type()
             } else {
-                let return_type = if self.eat(TokenKind::Colon) {
-                    self.parse_type()
-                } else {
-                    None
-                };
-                OperatorHead::Notation {
-                    symbol,
-                    return_type,
-                }
+                None
+            };
+            OperatorHead::Notation {
+                symbol,
+                return_type,
             }
         } else {
             let type_ = self.parse_type()?;
@@ -1967,6 +1940,7 @@ impl<'a> Parser<'a> {
             TokenKind::Ampersand => "&",
             TokenKind::Pipe => "|",
             TokenKind::Caret => "^",
+            TokenKind::Tilde => "~",
             TokenKind::ShiftLeft => "<<",
             TokenKind::ShiftRight => ">>",
             TokenKind::CircularShiftLeft => "<<<",

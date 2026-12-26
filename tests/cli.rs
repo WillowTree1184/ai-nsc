@@ -140,7 +140,7 @@ fn operator_accessibility_modifier_is_rejected() {
     let path = directory.join("main.ns");
     std::fs::write(
         &path,
-        "structure Left { public X: integer(4); }\n\nextension for Left\n{\n    public operate +(left: Left, right: Left): Left { return Left(left.X + right.X); }\n}\n\nfixed Main: () integer(4) { return 0; }\n",
+        "structure Left { public X: integer(4); }\n\nextension for Left\n{\n    public operate +: (left: Left, right: Left) Left { return Left(left.X + right.X); }\n}\n\nfixed Main: () integer(4) { return 0; }\n",
     )
     .expect("write program");
     let output = ai_nsc()
@@ -1234,8 +1234,8 @@ structure Num
 
     extension
     {
-        operate -(left: Num, right: Num): Num { return Num(); }
-        operate +(left: Num, right: Num): integer(4) { return left.Value; }
+        operate -: (left: Num, right: Num) Num { return Num(); }
+        operate +: (left: Num, right: Num) integer(4) { return left.Value; }
     }
 }
 
@@ -1635,8 +1635,8 @@ fixed Main: () integer(4)
 }
 
 #[test]
-fn constants_must_not_be_initialized_with_uninitialized() {
-    let stderr = check_source(
+fn constants_may_be_initialized_with_uninitialized() {
+    let stderr = check_source_ok(
         "\
 fixed Value: integer(4) = uninitialized;
 
@@ -1645,10 +1645,7 @@ fixed Main: () integer(4)
     return 0;
 }",
     );
-    assert!(
-        stderr.contains("a constant must not be initialized with 'uninitialized'"),
-        "{stderr}"
-    );
+    assert!(!stderr.contains("error:"), "{stderr}");
 }
 
 #[test]
@@ -2251,7 +2248,7 @@ structure V
     extension
     {
         public operate construct: (&this: V, x: integer(4)){ this.X = x; }
-        operate +(a: &V, b: &V): V { return V(a.X + b.X); }
+        operate +: (a: &V, b: &V) V { return V(a.X + b.X); }
     }
 }
 
@@ -4598,4 +4595,52 @@ class Config
 fixed Main: () integer(4) { return 0; }",
     );
     assert!(stderr.contains("error:"), "{stderr}");
+}
+
+#[test]
+fn beta11_structure_self_reference_field_is_rejected() {
+    let stderr = check_source(
+        "\
+structure Loop
+{
+    public Next: Loop;
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("value-type field"), "{stderr}");
+}
+
+#[test]
+fn beta11_main_return_type_must_be_void_or_integer4() {
+    let stderr = check_source(
+        "\
+fixed Main: () integer(8)
+{
+    return 0;
+}",
+    );
+    assert!(stderr.contains("Main function return type"), "{stderr}");
+    let ok = check_source_ok(
+        "\
+fixed Main: ()
+{
+    return;
+}",
+    );
+    assert!(!ok.contains("error:"), "{ok}");
+}
+
+#[test]
+fn beta11_fixed_field_cannot_use_uninitialized() {
+    let stderr = check_source(
+        "\
+class Box
+{
+    public fixed Value: integer(4) = uninitialized;
+}
+
+fixed Main: () integer(4) { return 0; }",
+    );
+    assert!(stderr.contains("fixed field must not be initialized"), "{stderr}");
 }

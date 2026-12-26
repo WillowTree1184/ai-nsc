@@ -251,6 +251,8 @@ pub enum TokenKind {
     Pipe,
     /// `^`
     Caret,
+    /// `~`
+    Tilde,
     /// `!`
     Bang,
     /// `=`
@@ -514,6 +516,7 @@ impl TokenKind {
             Ampersand => "'&'",
             Pipe => "'|'",
             Caret => "'^'",
+            Tilde => "'~'",
             Bang => "'!'",
             Equals => "'='",
             EqualsEquals => "'=='",
@@ -1232,6 +1235,7 @@ impl<'source> Lexer<'source> {
             b'&' => Some(Ampersand),
             b'|' => Some(Pipe),
             b'^' => Some(Caret),
+            b'~' => Some(Tilde),
             b'!' => Some(Bang),
             b'=' => Some(Equals),
             b'<' => Some(Less),

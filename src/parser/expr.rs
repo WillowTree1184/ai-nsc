@@ -154,7 +154,7 @@ impl<'a> Parser<'a> {
         let operator = match self.peek_kind() {
             TokenKind::Minus => UnaryOp::Negate,
             TokenKind::Bang => UnaryOp::LogicalNot,
-            TokenKind::Caret => UnaryOp::BitwiseNot,
+            TokenKind::Tilde => UnaryOp::BitwiseNot,
             TokenKind::Ampersand => UnaryOp::Reference,
             TokenKind::Star => UnaryOp::Dereference,
             _ => return self.parse_postfix(),

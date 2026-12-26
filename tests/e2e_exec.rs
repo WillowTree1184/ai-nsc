@@ -746,22 +746,22 @@ structure Vec2
             this.Y = y;
         }
 
-        operate +(left: Vec2, right: Vec2): Vec2
+        operate +: (left: Vec2, right: Vec2) Vec2
         {
             return Vec2(left.X + right.X, left.Y + right.Y);
         }
 
-        operate ==(left: Vec2, right: Vec2): boolean
+        operate ==: (left: Vec2, right: Vec2) boolean
         {
             return left.X == right.X && left.Y == right.Y;
         }
 
-        operate <(left: Vec2, right: Vec2): boolean
+        operate <: (left: Vec2, right: Vec2) boolean
         {
             return left.X < right.X;
         }
 
-        operate -(operand: Vec2): Vec2
+        operate -: (operand: Vec2) Vec2
         {
             return Vec2(-operand.X, -operand.Y);
         }
@@ -1481,8 +1481,8 @@ structure Vec2
             this.Y = y;
         }
 
-        operate ==(left: Vec2, right: Vec2): boolean { return left.X == right.X; }
-        operate <(left: Vec2, right: Vec2): boolean { return left.X < right.X; }
+        operate ==: (left: Vec2, right: Vec2) boolean { return left.X == right.X; }
+        operate <: (left: Vec2, right: Vec2) boolean { return left.X < right.X; }
     }
 }
 
@@ -1517,8 +1517,8 @@ structure Vec2
             this.Y = y;
         }
 
-        operate ==(left: Vec2, right: Vec2): boolean { return left.X == right.X; }
-        operate <(left: Vec2, right: Vec2): boolean { return left.X < right.X; }
+        operate ==: (left: Vec2, right: Vec2) boolean { return left.X == right.X; }
+        operate <: (left: Vec2, right: Vec2) boolean { return left.X < right.X; }
     }
 }
 
@@ -2289,7 +2289,7 @@ structure Gauge
 
     extension
     {
-        operate ??(value: Gauge): Result<integer(4); integer(4)>
+        operate ??: (value: Gauge) Result<integer(4); integer(4)>
         {
             if (value.Count > 0)
             {
@@ -2696,7 +2696,7 @@ structure Multiplier
 
     extension
     {
-        operate *(left: Multiplier, #scale: integer(4)): integer(4)
+        operate *: (left: Multiplier, #scale: integer(4)) integer(4)
         {
             return left.Factor * scale * 10;
         }
@@ -3190,7 +3190,7 @@ structure Meter
     {
         public operate construct: (&this: Meter, value: integer(4)){ this.Value = value; }
         public fixed Read: (&this: Meter) integer(4){ return this.Value; }
-        operate +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
+        operate +: (left: Meter, right: Meter) Meter { return Meter(left.Value + right.Value); }
     }
 }
 
@@ -3417,7 +3417,7 @@ structure Meter
     {
         public operate construct: (&this: Meter, value: integer(4)){ this.Value = value; }
         public fixed Read: (&this: Meter) integer(4){ return this.Value; }
-        operate +(left: Meter, right: Meter): Meter { return Meter(left.Value + right.Value); }
+        operate +: (left: Meter, right: Meter) Meter { return Meter(left.Value + right.Value); }
     }
 }
 
@@ -3491,7 +3491,7 @@ fn array_extension_operators_dispatch_to_extensions() {
     let source = "\
 extension for [length: cardinal(4)] T
 {
-    operate +(left: [length] T, right: [length] T): integer(4)
+    operate +: (left: [length] T, right: [length] T) integer(4)
     {
         return (length as integer(4)) * 2;
     }
@@ -3700,7 +3700,7 @@ fn array_extension_operators_support_derived_comparisons() {
     let source = "\
 extension for [length: cardinal(4)] T
 {
-    operate ==(left: [length] T, right: [length] T): boolean
+    operate ==: (left: [length] T, right: [length] T) boolean
     {
         return (length as integer(8)) == 3;
     }
@@ -4083,7 +4083,7 @@ structure Meter
     extension
     {
         public operate construct: (&this: Meter, value: integer(4)){ this.Value = value; }
-        operate +(left: Meter, right: Meter): Meter
+        operate +: (left: Meter, right: Meter) Meter
         {
             return Meter(left.Value + right.Value + 100);
         }
@@ -4552,7 +4552,7 @@ structure V
     extension
     {
         public operate construct: (&this: V, x: integer(4)){ this.X = x; }
-        operate +(a: &V, b: &V): V
+        operate +: (a: &V, b: &V) V
         {
             a.X = a.X + b.X;
             return V(a.X);
@@ -4580,7 +4580,7 @@ structure V
     extension
     {
         public operate construct: (&this: V, x: integer(4)){ this.X = x; }
-        operate +(a: &V, b: &V): V
+        operate +: (a: &V, b: &V) V
         {
             a.X = a.X + b.X;
             return V(a.X);
@@ -4820,7 +4820,7 @@ class Box
 {
     extension
     {
-        operate +(class: Box, other: Box): Box
+        operate +: (class: Box, other: Box) Box
         {
             return class;
         }
@@ -6226,7 +6226,7 @@ class V
         {
             this.X = x;
         }
-        operate +(left: V, right: V): V
+        operate +: (left: V, right: V) V
         {
             return V(left.X + right.X);
         }
@@ -6466,4 +6466,87 @@ fixed Main: () integer(4)
     // binary64 -> decimal128 must be correctly rounded to 34 digits; the
     // formatted-string path also covers decimal64/decimal32 and specials.
     assert_eq!(run_program(source), 0);
+}
+
+#[test]
+fn beta11_bitwise_operators_and_overloads() {
+    let source = "\
+structure Bits
+{
+    public Value: integer(4);
+
+    extension
+    {
+        public operate construct: (&this: Bits, value: integer(4))
+        {
+            this.Value = value;
+        }
+
+        operate ~: (value: Bits) Bits
+        {
+            return Bits(~value.Value);
+        }
+
+        operate &: (left: Bits, right: Bits) Bits
+        {
+            return Bits(left.Value & right.Value);
+        }
+
+        operate |: (left: Bits, right: Bits) Bits
+        {
+            return Bits(left.Value | right.Value);
+        }
+
+        operate ^: (left: Bits, right: Bits) Bits
+        {
+            return Bits(left.Value ^ right.Value);
+        }
+    }
+}
+
+fixed Main: () integer(4)
+{
+    local a: integer(4) = 5;
+    if (~a != -6) { return 1; }
+    local b: Bits = Bits(6);
+    local c: Bits = Bits(3);
+    local notB: Bits = ~b;
+    if (notB.Value != ~6) { return 2; }
+    if ((b & c).Value != 2) { return 3; }
+    if ((b | c).Value != 7) { return 4; }
+    if ((b ^ c).Value != 5) { return 5; }
+    return 0;
+}";
+    assert_eq!(run_program(source), 0);
+}
+
+#[test]
+fn beta11_class_self_reference_field_is_allowed() {
+    let source = "\
+class Node
+{
+    public fixed Value: integer(4);
+    public fixed Next: Node;
+
+    extension
+    {
+        public operate construct: (&this: Node)
+        {
+            this.Value = 7;
+            this.Next = this;
+        }
+
+        public fixed ReadNext: (&this: Node) integer(4)
+        {
+            return this.Next.Value;
+        }
+    }
+}
+
+fixed Main: () integer(4)
+{
+    local node: Node = Node();
+    return node.ReadNext();
+}";
+    assert_eq!(run_program(source), 7);
 }

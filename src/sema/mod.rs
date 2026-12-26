@@ -505,6 +505,14 @@ pub enum OperatorKind {
     Index,
     /// Unary decision operator `??` (§4.9.26).
     Coalesce,
+    /// Binary bitwise `&`.
+    BitwiseAnd,
+    /// Binary bitwise `|`.
+    BitwiseOr,
+    /// Binary bitwise `^`.
+    BitwiseXor,
+    /// Unary bitwise `~`.
+    BitwiseNot,
     /// Conversion operator.
     Conversion,
 }
@@ -2935,10 +2943,25 @@ impl<'a> Sema<'a> {
             if function.is_template() || function.method_of.is_some() || function.name != "Main" {
                 continue;
             }
+            let span = function.span;
+            let return_type = function.return_type;
+            if let Some(return_type) = return_type {
+                if !matches!(
+                    self.result.types.get(return_type),
+                    Type::Integer {
+                        signed: true,
+                        bytes: 4
+                    }
+                ) {
+                    self.error(
+                        span,
+                        "the Main function return type must be empty or integer(4) (§14.1)",
+                    );
+                }
+            }
             match entry {
                 None => entry = Some(index),
                 Some(_) => {
-                    let span = function.span;
                     self.error(span, "a program must declare exactly one 'Main' function");
                 }
             }

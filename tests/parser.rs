@@ -133,7 +133,7 @@ fn parses_operator_definitions() {
     let ast = parse_ok(
         "class Vector {\n\
              extension {\n\
-                 public operate +(a: Vector, b: Vector): Vector { return a; }\n\
+                 public operate +: (a: Vector, b: Vector) Vector { return a; }\n\
              }\n\
          }",
     );

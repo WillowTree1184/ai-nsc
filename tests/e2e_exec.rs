@@ -6550,3 +6550,64 @@ fixed Main: () integer(4)
 }";
     assert_eq!(run_program(source), 7);
 }
+
+#[test]
+fn beta11_throw_in_catch_runs_current_finally_before_outer_catch() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    local log: integer(4) = 0;
+    trap
+    {
+        trap
+        {
+            throw 1 as integer(4);
+        }
+        catch wildcard
+        {
+            log += 1;
+            throw 2 as integer(4);
+        }
+        finally
+        {
+            log += 2;
+        }
+    }
+    catch error: integer(4)
+    {
+        log += error;
+    }
+    return log;
+}";
+    // 1 (catch) + 2 (finally) + 2 (outer catch value) = 5
+    assert_eq!(run_program(source), 5);
+}
+
+#[test]
+fn beta11_throw_in_finally_propagates_to_outer_trap() {
+    let source = "\
+fixed Main: () integer(4)
+{
+    trap
+    {
+        trap
+        {
+            throw 1 as integer(4);
+        }
+        catch wildcard
+        {
+            throw 2 as integer(4);
+        }
+        finally
+        {
+            throw 3 as integer(4);
+        }
+    }
+    catch error: integer(4)
+    {
+        return error;
+    }
+    return 0;
+}";
+    assert_eq!(run_program(source), 3);
+}

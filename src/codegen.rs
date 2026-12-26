@@ -515,6 +515,8 @@ struct TrapFrame<'ctx> {
     dispatch: inkwell::basic_block::BasicBlock<'ctx>,
     /// Whether this frame is a `catch` handler (throws skip it).
     is_handler: bool,
+    /// For a catch handler: its trap's finally-propagate block, if any.
+    finally_propagate: Option<inkwell::basic_block::BasicBlock<'ctx>>,
 }
 
 struct Generator<'ctx, 'a> {
@@ -2113,6 +2115,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
             exception_slot,
             dispatch,
             is_handler: false,
+            finally_propagate: None,
         });
         self.gen_block_contents(statement.body)?;
         self.trap_stack.pop();
@@ -2196,6 +2199,7 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
                 exception_slot,
                 dispatch,
                 is_handler: true,
+                finally_propagate: finally_blocks.map(|(_, _, propagate)| propagate),
             });
             self.gen_block_contents(catch.body)?;
             self.trap_stack.pop();
@@ -2237,19 +2241,13 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         self.emit_throw_value(value, ty)
     }
 
-    /// Emits a throw of `value` (of static type `ty`) to the nearest enclosing
-    /// non-handler trap frame (§5.10.3).
-    fn emit_throw_value(&mut self, value: BasicValueEnum<'ctx>, ty: TypeId) -> Result<(), String> {
-        let frame_index = self.trap_stack.iter().rposition(|frame| !frame.is_handler);
-        let Some(frame_index) = frame_index else {
-            // No enclosing trap: the exception is unhandled and terminates the
-            // program (§5.10.1-7).
-            return self.emit_abort();
-        };
-        let (exception_slot, dispatch) = {
-            let frame = &self.trap_stack[frame_index];
-            (frame.exception_slot, frame.dispatch)
-        };
+    /// Stores a thrown value into a trap's exception slot.
+    fn emit_throw_store(
+        &mut self,
+        value: BasicValueEnum<'ctx>,
+        ty: TypeId,
+        exception_slot: PointerValue<'ctx>,
+    ) -> Result<(), String> {
         let (typeinfo, payload) = match self.sema.types.get(ty).clone() {
             Type::Named(index)
                 if matches!(
@@ -2290,6 +2288,40 @@ impl<'ctx, 'a> Generator<'ctx, 'a> {
         self.builder
             .build_store(payload_slot, payload)
             .map_err(|error| format!("cannot store exception: {error}"))?;
+        Ok(())
+    }
+
+    /// Emits a throw of `value` (of static type `ty`) to the nearest enclosing
+    /// non-handler trap frame (§5.10.3).
+    fn emit_throw_value(&mut self, value: BasicValueEnum<'ctx>, ty: TypeId) -> Result<(), String> {
+        // A throw inside a catch handler first runs that trap's finally block
+        // (Beta 1.1 §5.12.1), then propagates to the outer trap.
+        if let Some(frame) = self.trap_stack.last() {
+            if frame.is_handler {
+                if let Some(target) = frame.finally_propagate {
+                    self.emit_throw_store(value, ty, frame.exception_slot)?;
+                    self.builder
+                        .build_unconditional_branch(target)
+                        .map_err(|error| format!("cannot run finally: {error}"))?;
+                    let dead = self
+                        .context
+                        .append_basic_block(self.current_llvm_function()?, "throw_dead");
+                    self.builder.position_at_end(dead);
+                    return Ok(());
+                }
+            }
+        }
+        let frame_index = self.trap_stack.iter().rposition(|frame| !frame.is_handler);
+        let Some(frame_index) = frame_index else {
+            // No enclosing trap: the exception is unhandled and terminates the
+            // program (§5.10.1-7).
+            return self.emit_abort();
+        };
+        let (exception_slot, dispatch) = {
+            let frame = &self.trap_stack[frame_index];
+            (frame.exception_slot, frame.dispatch)
+        };
+        self.emit_throw_store(value, ty, exception_slot)?;
         self.builder
             .build_unconditional_branch(dispatch)
             .map_err(|error| format!("cannot transfer exception: {error}"))?;

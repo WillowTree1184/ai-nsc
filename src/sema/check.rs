@@ -8258,14 +8258,7 @@ impl<'a> Sema<'a> {
 
     fn check_throw_statement(&mut self, statement: &ThrowStmt) {
         match self.trap_contexts.last() {
-            Some(TrapContextKind::Body | TrapContextKind::Catch) => {}
-            Some(TrapContextKind::Finally) => {
-                self.error(
-                    self.span_of(statement.value),
-                    "a throw inside 'finally' must terminate the program",
-                );
-                return;
-            }
+            Some(TrapContextKind::Body | TrapContextKind::Catch | TrapContextKind::Finally) => {}
             None => {
                 self.error(
                     self.span_of(statement.value),
